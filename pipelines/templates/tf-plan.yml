@@ -1,0 +1,115 @@
+# Produces a saved plan and publishes it as a pipeline artifact.
+#
+# The apply stage consumes that exact artifact rather than re-planning. This is the
+# difference between "apply what was reviewed" and "apply whatever is true now" --
+# without it, a change landing between approval and apply goes out unreviewed.
+#
+# detailed-exitcode is used so the pipeline knows whether there are changes at all:
+#   0 = no changes, 1 = error, 2 = changes present.
+
+parameters:
+  - name: environment
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: authMode
+    type: string
+    default: oidc
+  - name: terraformVersion
+    type: string
+    default: 1.13.3
+  - name: workingDirectory
+    type: string
+  - name: artifactName
+    type: string
+  - name: destroy
+    type: boolean
+    default: false
+
+steps:
+  - template: tf-setup.yml
+    parameters:
+      terraformVersion: ${{ parameters.terraformVersion }}
+
+  - template: tf-exec.yml
+    parameters:
+      displayName: terraform init (${{ parameters.environment }})
+      serviceConnection: ${{ parameters.serviceConnection }}
+      authMode: ${{ parameters.authMode }}
+      workingDirectory: ${{ parameters.workingDirectory }}
+      script: |
+        terraform init -input=false -backend-config=backend.hcl
+
+  - template: tf-exec.yml
+    parameters:
+      displayName: terraform plan (${{ parameters.environment }})
+      serviceConnection: ${{ parameters.serviceConnection }}
+      authMode: ${{ parameters.authMode }}
+      workingDirectory: ${{ parameters.workingDirectory }}
+      script: |
+        DESTROY_FLAG=""
+        if [ "${{ parameters.destroy }}" = "True" ] || [ "${{ parameters.destroy }}" = "true" ]; then
+          DESTROY_FLAG="-destroy"
+          echo "##vso[task.logissue type=warning]This is a DESTROY plan for ${{ parameters.environment }}."
+        fi
+
+        set +e
+        terraform plan \
+          -input=false \
+          -lock-timeout=5m \
+          $DESTROY_FLAG \
+          -detailed-exitcode \
+          -out=tfplan
+        EXIT=$?
+        set -e
+
+        case $EXIT in
+          0)
+            echo "No changes."
+            echo "##vso[task.setvariable variable=planHasChanges;isOutput=true]false"
+            ;;
+          2)
+            echo "Changes detected."
+            echo "##vso[task.setvariable variable=planHasChanges;isOutput=true]true"
+            ;;
+          *)
+            echo "##vso[task.logissue type=error]terraform plan failed with exit code $EXIT"
+            exit $EXIT
+            ;;
+        esac
+
+        # Human-readable copy for the reviewer, and JSON for any policy tooling.
+        terraform show -no-color tfplan > tfplan.txt
+        terraform show -json tfplan > tfplan.json
+
+        echo ""
+        echo "--- Plan summary ---"
+        # Count resource actions without needing jq to be present.
+        grep -E '^  # ' tfplan.txt | sed 's/^  # //' | sort | uniq -c || true
+        echo ""
+        grep -E '^Plan:' tfplan.txt || echo "Plan: no changes"
+
+  - task: Bash@3
+    displayName: Flag destructive changes
+    inputs:
+      targetType: inline
+      workingDirectory: ${{ parameters.workingDirectory }}
+      script: |
+        set -euo pipefail
+        # Surface deletions and replacements prominently. A plan that destroys
+        # something in a higher environment deserves a second pair of eyes, so this
+        # writes a pipeline warning the approver sees without opening the log.
+        DESTROYS=$(grep -cE '^Plan:.*[1-9][0-9]* to destroy' tfplan.txt || true)
+        if [ "${DESTROYS:-0}" != "0" ]; then
+          LINE=$(grep -E '^Plan:' tfplan.txt || true)
+          echo "##vso[task.logissue type=warning]Destructive plan for ${{ parameters.environment }}: ${LINE}"
+          echo "Resources to be destroyed or replaced:"
+          grep -E 'must be replaced|will be destroyed' tfplan.txt || true
+        fi
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish plan artifact
+    inputs:
+      targetPath: ${{ parameters.workingDirectory }}
+      artifact: ${{ parameters.artifactName }}
+      publishLocation: pipeline

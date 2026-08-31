@@ -1,0 +1,58 @@
+# Applies the exact plan produced earlier.
+#
+# The plan file is downloaded from the artifact rather than regenerated, so what gets
+# applied is what was reviewed and approved. Terraform refuses a saved plan whose
+# state has moved on since, which is the safety property you want: it fails loudly
+# instead of applying something different.
+
+parameters:
+  - name: environment
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: authMode
+    type: string
+    default: oidc
+  - name: terraformVersion
+    type: string
+    default: 1.13.3
+  - name: artifactName
+    type: string
+
+steps:
+  - checkout: none
+
+  - download: current
+    displayName: Download plan artifact
+    artifact: ${{ parameters.artifactName }}
+
+  - template: tf-setup.yml
+    parameters:
+      terraformVersion: ${{ parameters.terraformVersion }}
+
+  - template: tf-exec.yml
+    parameters:
+      displayName: terraform apply (${{ parameters.environment }})
+      serviceConnection: ${{ parameters.serviceConnection }}
+      authMode: ${{ parameters.authMode }}
+      workingDirectory: $(Pipeline.Workspace)/${{ parameters.artifactName }}
+      script: |
+        # The .terraform directory travelled in the artifact, but re-running init is
+        # cheap and guards against a provider cache that did not survive the transfer.
+        terraform init -input=false -backend-config=backend.hcl
+
+        terraform apply -input=false -lock-timeout=5m -auto-approve tfplan
+
+        echo ""
+        echo "--- Outputs ---"
+        terraform output -json > outputs.json
+        # Print non-sensitive outputs only; sensitive ones stay in state.
+        terraform output || true
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish outputs
+    condition: succeededOrFailed()
+    inputs:
+      targetPath: $(Pipeline.Workspace)/${{ parameters.artifactName }}/outputs.json
+      artifact: outputs-${{ parameters.environment }}
+      publishLocation: pipeline

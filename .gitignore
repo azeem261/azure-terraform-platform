@@ -1,0 +1,43 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.json
+crash.log
+crash.*.log
+.terraform.lock.hcl.bak
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Secrets / local-only values -- NEVER commit these
+*.auto.tfvars
+secrets.tfvars
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local plan artifacts
+plans/
+
+# azurerm-schema.py cache (regenerate with: python scripts/azurerm-schema.py refresh)
+.azurerm-schema-cache.json
+
+# Lock files belong to root modules only. envs/ and examples/ commit theirs so CI
+# resolves identical provider versions; modules/ and stacks/ are consumed locally and
+# never init'd for real, so theirs are just noise from validation runs.
+modules/*/.terraform.lock.hcl
+stacks/*/.terraform.lock.hcl

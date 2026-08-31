@@ -1,0 +1,87 @@
+# redis
+
+Azure Cache for Redis.
+
+The two decisions that bite later:
+1. Scaling down is not supported. A cache can grow but not shrink, so start
+smaller than you think and scale up.
+2. Without Premium persistence, a restart or failover loses everything in the
+cache. That is fine for a cache and fatal for a session store or job queue --
+decide which one you are building before picking a SKU.
+
+Premium-only features are gated behind a local so they are skipped rather than
+failing at apply with an unhelpful SKU error.
+
+<!-- BEGIN_GENERATED_DOCS -->
+
+## Usage
+
+```hcl
+module "example" {
+  source = "./modules/redis"
+
+  location = "..."
+  name = "..."
+  resource_group_name = "..."
+}
+```
+
+## Resources
+
+- `azurerm_monitor_diagnostic_setting`
+- `azurerm_redis_cache`
+
+## Inputs
+
+### Required
+
+| Name | Type | Description |
+|---|---|---|
+| `location` | `string` | Azure region. |
+| `name` | `string` | Redis cache name. Globally unique. |
+| `resource_group_name` | `string` | Resource group to create the cache in. |
+
+### Optional
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `access_keys_authentication_enabled` | `bool` | `true` | Allow access key authentication. Set false to require Entra ID, which also needs active_directory_authentication_enabled and a client library that supports it. |
+| `active_directory_authentication_enabled` | `bool` | `false` | Enable Entra ID authentication, so applications connect with a managed identity token instead of an access key. |
+| `capacity` | `number` | `1` | Size within the family. C0 (250 MB) through C6 (53 GB), or P1 (6 GB) through P5 (120 GB). C0 and C1 are shared-core and unsuitable for production latency. |
+| `family` | `string` | `C` | Size family: C for Basic and Standard, P for Premium. Must match sku_name. |
+| `identity_ids` | `list(string)` | `[]` | User-assigned identity IDs, required when identity_type includes UserAssigned. |
+| `identity_type` | `string` | `SystemAssigned` | Managed identity type: SystemAssigned, UserAssigned, SystemAssigned+UserAssigned, or None. |
+| `log_analytics_workspace_id` | `string` | `null` | Workspace to stream cache logs to. Leave null to skip diagnostic settings. |
+| `maxfragmentationmemory_reserved` | `number` | `null` | Memory in MB reserved to absorb fragmentation. Leave null for the Azure default. |
+| `maxmemory_policy` | `string` | `volatile-lru` | Eviction policy when the cache is full: |
+| `maxmemory_reserved` | `number` | `null` | Memory in MB reserved for non-cache operations such as replication. Leave null for the Azure default. |
+| `minimum_tls_version` | `string` | `1.2` | Minimum TLS version accepted. |
+| `non_ssl_port_enabled` | `bool` | `false` | Open the unencrypted port 6379. Keep false and use 6380 with TLS. |
+| `patch_schedule` | `list(object({ day_of_week = string st...` | `[]` | Maintenance windows. Premium only. Azure patches during these; leave empty to let it choose. |
+| `public_network_access_enabled` | `bool` | `true` | Allow access from public endpoints. Set false alongside a private endpoint. |
+| `rdb_backup_enabled` | `bool` | `false` | Enable RDB persistence to a storage account. Premium only. Without persistence a restart loses all data. |
+| `rdb_backup_frequency` | `number` | `60` | Backup frequency in minutes: 15, 30, 60, 360, 720, or 1440. |
+| `rdb_storage_connection_string` | `string` | `null` | Storage account connection string for RDB backups. Required when rdb_backup_enabled is true. **(sensitive)** |
+| `redis_version` | `string` | `6` | Redis major version, e.g. "6". |
+| `replicas_per_primary` | `number` | `null` | Read replicas per primary. Premium only. |
+| `shard_count` | `number` | `0` | Shards for Premium clustering. 0 disables clustering. Clustering changes client behaviour: multi-key operations must hash to a single slot. |
+| `sku_name` | `string` | `Standard` | SKU: Basic (single node, no SLA), Standard (replicated pair), or Premium (clustering, persistence, VNet injection, zones). |
+| `subnet_id` | `string` | `null` | Subnet for VNet injection. Premium only, and the subnet must be empty and dedicated. Prefer a private endpoint on Standard unless you specifically need injection. |
+| `tags` | `map(string)` | `{}` | Tags applied to the cache. |
+| `zones` | `list(string)` | `[]` | Availability zones, e.g. ["1", "2", "3"]. Premium only. |
+
+## Outputs
+
+| Name | Description |
+|---|---|
+| `hostname` | Cache hostname. Connect on the SSL port with TLS. |
+| `id` | Redis cache resource ID. |
+| `identity_principal_id` | Principal ID of the cache system-assigned identity, or null. |
+| `name` | Cache name. |
+| `primary_access_key` | Primary access key. Sensitive, and unusable when access_keys_authentication_enabled is false. **(sensitive)** |
+| `primary_connection_string` | Primary connection string. Sensitive. Prefer Entra ID authentication where the client library supports it. **(sensitive)** |
+| `ssl_port` | TLS port, normally 6380. |
+
+<!-- END_GENERATED_DOCS -->
+
+_Generated by `scripts/gen-module-docs.py`. Edit the HCL descriptions, not this file, then re-run it._

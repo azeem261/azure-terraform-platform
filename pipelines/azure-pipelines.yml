@@ -1,0 +1,221 @@
+# Azure DevOps pipeline: validate, then plan/apply per environment with gates.
+#
+# ---------------------------------------------------------------------------
+# One-time setup in Azure DevOps
+# ---------------------------------------------------------------------------
+# 1. Create a service connection per environment (or one for all, if you are not
+#    separating subscriptions):
+#      Project Settings -> Service connections -> Azure Resource Manager
+#      -> Workload identity federation
+#    Then run bootstrap/scripts/new-pipeline-identity.ps1 to grant it the roles it
+#    needs. Set authMode below to 'spn' instead if you must use a client secret.
+#
+# 2. Create ADO Environments named dev, test and prod:
+#      Pipelines -> Environments -> New environment
+#    Add an Approvals check to test and prod. That check, not anything in this file,
+#    is what stops an unreviewed prod apply -- a YAML condition can be edited in the
+#    same pull request as the change it is meant to gate.
+#
+# 3. Run bootstrap/scripts/bootstrap-backend.ps1 and fill in each
+#    envs/<env>/backend.hcl.
+#
+# ---------------------------------------------------------------------------
+# Flow
+# ---------------------------------------------------------------------------
+#   Pull request         -> Validate + plan for dev (no apply)
+#   Merge to main        -> Validate, then dev -> test -> prod, each gated
+#
+# Apply always consumes the published plan artifact, so what ships is what was
+# reviewed.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - modules/**
+      - stacks/**
+      - envs/**
+      - pipelines/**
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - modules/**
+      - stacks/**
+      - envs/**
+      - pipelines/**
+
+parameters:
+  - name: terraformVersion
+    displayName: Terraform version
+    type: string
+    default: 1.13.3
+
+  - name: authMode
+    displayName: Service connection auth mode
+    type: string
+    default: oidc
+    values:
+      - oidc
+      - spn
+
+  - name: deployDev
+    displayName: Deploy dev
+    type: boolean
+    default: true
+
+  - name: deployTest
+    displayName: Deploy test
+    type: boolean
+    default: true
+
+  - name: deployProd
+    displayName: Deploy prod
+    type: boolean
+    default: true
+
+variables:
+  # Service connection names. Change these to match what you created in ADO.
+  - name: serviceConnectionDev
+    value: azure-dev
+  - name: serviceConnectionTest
+    value: azure-test
+  - name: serviceConnectionProd
+    value: azure-prod
+
+  - name: isMain
+    value: $[eq(variables['Build.SourceBranch'], 'refs/heads/main')]
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  # -------------------------------------------------------------------------
+  - stage: Validate
+    displayName: Validate
+    jobs:
+      - job: static_checks
+        displayName: Format, validate, lint
+        steps:
+          - template: templates/tf-validate.yml
+            parameters:
+              terraformVersion: ${{ parameters.terraformVersion }}
+              runTflint: true
+              # Turn this on once you are ready to look at security findings.
+              runCheckov: false
+
+  # -------------------------------------------------------------------------
+  - ${{ if eq(parameters.deployDev, true) }}:
+      - stage: Dev
+        displayName: Dev
+        dependsOn: Validate
+        condition: succeeded()
+        jobs:
+          - job: plan
+            displayName: Plan
+            steps:
+              - template: templates/tf-plan.yml
+                parameters:
+                  environment: dev
+                  serviceConnection: $(serviceConnectionDev)
+                  authMode: ${{ parameters.authMode }}
+                  terraformVersion: ${{ parameters.terraformVersion }}
+                  workingDirectory: envs/dev
+                  artifactName: plan-dev
+
+          # Apply only on main. On a pull request the plan above is the deliverable.
+          - deployment: apply
+            displayName: Apply
+            dependsOn: plan
+            condition: and(succeeded(), eq(variables.isMain, 'true'))
+            environment: dev
+            strategy:
+              runOnce:
+                deploy:
+                  steps:
+                    - template: templates/tf-apply.yml
+                      parameters:
+                        environment: dev
+                        serviceConnection: $(serviceConnectionDev)
+                        authMode: ${{ parameters.authMode }}
+                        terraformVersion: ${{ parameters.terraformVersion }}
+                        artifactName: plan-dev
+
+  # -------------------------------------------------------------------------
+  - ${{ if eq(parameters.deployTest, true) }}:
+      - stage: Test
+        displayName: Test
+        dependsOn: Dev
+        condition: and(succeeded(), eq(variables.isMain, 'true'))
+        jobs:
+          - job: plan
+            displayName: Plan
+            steps:
+              - template: templates/tf-plan.yml
+                parameters:
+                  environment: test
+                  serviceConnection: $(serviceConnectionTest)
+                  authMode: ${{ parameters.authMode }}
+                  terraformVersion: ${{ parameters.terraformVersion }}
+                  workingDirectory: envs/test
+                  artifactName: plan-test
+
+          - deployment: apply
+            displayName: Apply
+            dependsOn: plan
+            # The approval gate lives on the ADO Environment named 'test'.
+            environment: test
+            strategy:
+              runOnce:
+                deploy:
+                  steps:
+                    - template: templates/tf-apply.yml
+                      parameters:
+                        environment: test
+                        serviceConnection: $(serviceConnectionTest)
+                        authMode: ${{ parameters.authMode }}
+                        terraformVersion: ${{ parameters.terraformVersion }}
+                        artifactName: plan-test
+
+  # -------------------------------------------------------------------------
+  - ${{ if eq(parameters.deployProd, true) }}:
+      - stage: Prod
+        displayName: Production
+        dependsOn: Test
+        condition: and(succeeded(), eq(variables.isMain, 'true'))
+        jobs:
+          - job: plan
+            displayName: Plan
+            steps:
+              - template: templates/tf-plan.yml
+                parameters:
+                  environment: prod
+                  serviceConnection: $(serviceConnectionProd)
+                  authMode: ${{ parameters.authMode }}
+                  terraformVersion: ${{ parameters.terraformVersion }}
+                  workingDirectory: envs/prod
+                  artifactName: plan-prod
+
+          - deployment: apply
+            displayName: Apply
+            dependsOn: plan
+            # The approval gate lives on the ADO Environment named 'prod'. The
+            # reviewer should open the plan artifact before approving; the plan step
+            # raises a pipeline warning when anything is destroyed or replaced.
+            environment: prod
+            strategy:
+              runOnce:
+                deploy:
+                  steps:
+                    - template: templates/tf-apply.yml
+                      parameters:
+                        environment: prod
+                        serviceConnection: $(serviceConnectionProd)
+                        authMode: ${{ parameters.authMode }}
+                        terraformVersion: ${{ parameters.terraformVersion }}
+                        artifactName: plan-prod

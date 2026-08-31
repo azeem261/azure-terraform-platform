@@ -1,0 +1,99 @@
+# Static checks. Needs no Azure credentials, so it runs first and fails fast.
+#
+# init -backend=false is what lets this run unauthenticated: it downloads providers
+# and resolves modules without touching remote state.
+
+parameters:
+  - name: terraformVersion
+    type: string
+    default: 1.13.3
+  - name: runTflint
+    type: boolean
+    default: true
+  - name: runCheckov
+    type: boolean
+    default: false
+
+steps:
+  - template: tf-setup.yml
+    parameters:
+      terraformVersion: ${{ parameters.terraformVersion }}
+
+  - task: Bash@3
+    displayName: terraform fmt check
+    inputs:
+      targetType: inline
+      workingDirectory: $(System.DefaultWorkingDirectory)
+      script: |
+        set -euo pipefail
+        # -check fails on unformatted files; -recursive covers modules, stacks and envs.
+        if ! terraform fmt -check -recursive -diff .; then
+          echo ""
+          echo "##vso[task.logissue type=error]Formatting problems above. Fix with: terraform fmt -recursive ."
+          exit 1
+        fi
+        echo "All files formatted."
+
+  - task: Bash@3
+    displayName: terraform validate (modules, stacks, envs)
+    inputs:
+      targetType: inline
+      workingDirectory: $(System.DefaultWorkingDirectory)
+      script: |
+        set -euo pipefail
+        FAILED=0
+
+        for dir in modules/*/ stacks/*/ envs/*/; do
+          [ -f "${dir}/versions.tf" ] || continue
+          echo "--- ${dir}"
+
+          if ! terraform -chdir="${dir}" init -backend=false -input=false >/dev/null; then
+            echo "##vso[task.logissue type=error]init failed in ${dir}"
+            FAILED=1
+            continue
+          fi
+
+          if ! terraform -chdir="${dir}" validate; then
+            echo "##vso[task.logissue type=error]validate failed in ${dir}"
+            FAILED=1
+          fi
+        done
+
+        exit $FAILED
+
+  - ${{ if eq(parameters.runTflint, true) }}:
+    - task: Bash@3
+      displayName: tflint
+      # Advisory: lint findings should not block a deploy on day one. Remove
+      # continueOnError once the codebase is clean and you want it enforced.
+      continueOnError: true
+      inputs:
+        targetType: inline
+        workingDirectory: $(System.DefaultWorkingDirectory)
+        script: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+          tflint --init
+          tflint --recursive --format compact
+
+  - ${{ if eq(parameters.runCheckov, true) }}:
+    - task: Bash@3
+      displayName: checkov security scan
+      continueOnError: true
+      inputs:
+        targetType: inline
+        workingDirectory: $(System.DefaultWorkingDirectory)
+        script: |
+          set -euo pipefail
+          pip install --quiet checkov
+          checkov --directory . --framework terraform --compact --quiet \
+            --output cli --output junitxml --output-file-path console,checkov-report.xml
+
+  - task: PublishTestResults@2
+    displayName: Publish checkov results
+    condition: and(succeededOrFailed(), eq('${{ parameters.runCheckov }}', 'true'))
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: '**/checkov-report.xml'
+      testRunTitle: Checkov
+      failTaskOnFailedTests: false

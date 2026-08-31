@@ -1,0 +1,75 @@
+# Runs Terraform inside an authenticated Azure CLI session.
+#
+# This is the single place authentication happens, so the plan and apply templates
+# never deal with credentials. It supports both service connection types:
+#
+#   authMode: oidc  Workload identity federation. addSpnToEnvironment exposes $idToken,
+#                   which Terraform consumes via ARM_USE_OIDC + ARM_OIDC_TOKEN. No
+#                   secret exists anywhere in the pipeline.
+#
+#   authMode: spn   Classic service principal. addSpnToEnvironment exposes
+#                   $servicePrincipalKey, passed as ARM_CLIENT_SECRET.
+#
+# Why AzureCLI@2 rather than the Terraform marketplace task: this keeps az and
+# terraform in one authenticated session, so scripts can mix them (fetching a Key
+# Vault secret, checking quota) without a second credential path.
+
+parameters:
+  - name: displayName
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: authMode
+    type: string
+    default: oidc
+    values:
+      - oidc
+      - spn
+  - name: workingDirectory
+    type: string
+  - name: script
+    type: string
+  - name: env
+    type: object
+    default: {}
+
+steps:
+  - task: AzureCLI@2
+    displayName: ${{ parameters.displayName }}
+    inputs:
+      azureSubscription: ${{ parameters.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      workingDirectory: ${{ parameters.workingDirectory }}
+      # Exposes $servicePrincipalId, $tenantId, and either $idToken (federated)
+      # or $servicePrincipalKey (secret) to the script below.
+      addSpnToEnvironment: true
+      inlineScript: |
+        set -euo pipefail
+
+        export ARM_CLIENT_ID="$servicePrincipalId"
+        export ARM_TENANT_ID="$tenantId"
+        export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
+
+        # Terraform should not try interactive or MSI auth on a build agent.
+        export ARM_USE_CLI=false
+        export ARM_USE_MSI=false
+
+        # authMode is substituted as a plain string, then branched on at runtime.
+        # ADO conditional insertion (${{ if }}) is only valid at the YAML structure
+        # level, not inside a script block, so this is deliberately bash.
+        AUTH_MODE="${{ parameters.authMode }}"
+        if [ "$AUTH_MODE" = "oidc" ]; then
+          export ARM_USE_OIDC=true
+          export ARM_OIDC_TOKEN="$idToken"
+        else
+          export ARM_CLIENT_SECRET="$servicePrincipalKey"
+        fi
+
+        # Non-interactive defaults, and colour off so logs stay readable.
+        export TF_IN_AUTOMATION=1
+        export TF_INPUT=0
+        export TF_CLI_ARGS="-no-color"
+
+        ${{ parameters.script }}
+    env: ${{ parameters.env }}

@@ -1,0 +1,34 @@
+# Installs a pinned Terraform version.
+#
+# Pinning matters: a minor Terraform upgrade can rewrite the state file format, and
+# once written, older versions refuse to read it. Bump this deliberately, not by
+# inheriting whatever the agent image happens to ship.
+
+parameters:
+  - name: terraformVersion
+    type: string
+    default: 1.13.3
+
+steps:
+  - task: Bash@3
+    displayName: Install Terraform ${{ parameters.terraformVersion }}
+    inputs:
+      targetType: inline
+      script: |
+        set -euo pipefail
+        VERSION="${{ parameters.terraformVersion }}"
+
+        if command -v terraform >/dev/null 2>&1; then
+          CURRENT=$(terraform version -json | jq -r .terraform_version)
+          if [ "$CURRENT" = "$VERSION" ]; then
+            echo "Terraform $VERSION already installed."
+            exit 0
+          fi
+        fi
+
+        cd "$(Agent.TempDirectory)"
+        curl -fsSL -o terraform.zip \
+          "https://releases.hashicorp.com/terraform/${VERSION}/terraform_${VERSION}_linux_amd64.zip"
+        unzip -o -q terraform.zip
+        sudo mv terraform /usr/local/bin/terraform
+        terraform version
