@@ -198,7 +198,7 @@ jobs:
               body: `### Terraform plan — \`${{ matrix.environment }}\`\n\n${body}`,
             });
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plan-${{ matrix.environment }}
           path: envs/${{ matrix.environment }}
@@ -247,7 +247,7 @@ jobs:
           terraform output -json > outputs.json
           terraform output || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: outputs-${{ matrix.environment }}
