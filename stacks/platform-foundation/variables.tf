@@ -276,3 +276,65 @@ variable "repository" {
   type        = string
   default     = "azureTerraform"
 }
+
+variable "route_tables" {
+  description = <<-DESC
+    Route tables to create and attach, keyed by a logical name. subnet_keys lists which
+    subnets (by their key in `subnets`) get this table.
+
+    The usual egress-control pattern:
+
+      route_tables = {
+        egress = {
+          bgp_route_propagation_enabled = false
+          subnet_keys                   = ["workloads", "aks"]
+          routes = {
+            default = {
+              address_prefix      = "0.0.0.0/0"
+              next_hop_type       = "VirtualAppliance"
+              next_hop_ip_address = "10.0.1.4"
+            }
+          }
+        }
+      }
+
+    If a subnet holding AKS gets a 0.0.0.0/0 route, the cluster also needs
+    outbound_type = "userDefinedRouting" and the firewall must already allow the AKS
+    required egress FQDNs, or nodes never reach Ready.
+  DESC
+  type = map(object({
+    subnet_keys                   = optional(list(string), [])
+    bgp_route_propagation_enabled = optional(bool, true)
+
+    routes = optional(map(object({
+      address_prefix      = string
+      next_hop_type       = string
+      next_hop_ip_address = optional(string)
+    })), {})
+  }))
+  default = {}
+}
+
+variable "nat_gateways" {
+  description = <<-DESC
+    NAT gateways to create and attach, keyed by a logical name. subnet_keys lists which
+    subnets get this gateway.
+
+    Use one for a stable egress IP a partner can allow-list. Each public IP provides
+    64,512 SNAT ports; set public_ip_prefix_length instead of public_ip_count when the
+    partner wants a single CIDR.
+
+    A NAT gateway is zonal, not zone-redundant: to survive a zone failure, create one
+    per zone and attach each to that zone's subnets. A subnet cannot use both a NAT
+    gateway and a load balancer outbound rule.
+  DESC
+  type = map(object({
+    subnet_keys = optional(list(string), [])
+
+    zones                   = optional(list(string), [])
+    idle_timeout_in_minutes = optional(number, 4)
+    public_ip_count         = optional(number, 1)
+    public_ip_prefix_length = optional(number)
+  }))
+  default = {}
+}

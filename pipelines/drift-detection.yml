@@ -1,0 +1,135 @@
+# Scheduled drift detection.
+#
+# Runs a read-only plan against every environment on a schedule and fails if anything
+# has changed outside Terraform. This is how you catch the portal edit somebody made at
+# 2am during an incident and forgot to mention.
+#
+# It never applies. A failure here is information, not an outage: read the plan, then
+# either fold the change into code or revert it.
+#
+# Set this up as a SEPARATE pipeline from azure-pipelines.yml, pointed at this file,
+# with the schedule below. Azure DevOps ignores `schedules` in a template, so it has to
+# be the pipeline's own YAML file.
+
+schedules:
+  - cron: "0 6 * * 1-5"
+    displayName: Weekday mornings, before standup
+    branches:
+      include:
+        - main
+    always: true # run even when nothing has been committed
+
+# Never trigger on push; this is a scheduled check only.
+trigger: none
+pr: none
+
+parameters:
+  - name: terraformVersion
+    type: string
+    default: 1.13.3
+  - name: authMode
+    type: string
+    default: oidc
+    values:
+      - oidc
+      - spn
+
+variables:
+  - name: serviceConnectionDev
+    value: azure-dev
+  - name: serviceConnectionTest
+    value: azure-test
+  - name: serviceConnectionProd
+    value: azure-prod
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Drift
+    displayName: Drift detection
+    jobs:
+      - job: detect
+        displayName: Plan every environment
+        strategy:
+          matrix:
+            dev:
+              envName: dev
+              serviceConnection: $(serviceConnectionDev)
+            test:
+              envName: test
+              serviceConnection: $(serviceConnectionTest)
+            prod:
+              envName: prod
+              serviceConnection: $(serviceConnectionProd)
+        steps:
+          - template: templates/tf-setup.yml
+            parameters:
+              terraformVersion: ${{ parameters.terraformVersion }}
+
+          - template: templates/tf-exec.yml
+            parameters:
+              displayName: Detect drift in $(envName)
+              serviceConnection: $(serviceConnection)
+              authMode: ${{ parameters.authMode }}
+              workingDirectory: envs/$(envName)
+              script: |
+                terraform init -input=false -backend-config=backend.hcl
+
+                # -refresh-only asks "does state still match reality?" without
+                # proposing configuration changes, which is exactly the drift question.
+                set +e
+                terraform plan -refresh-only -input=false -lock-timeout=5m \
+                  -detailed-exitcode -out=drift.tfplan
+                REFRESH_EXIT=$?
+                set -e
+
+                if [ $REFRESH_EXIT -eq 1 ]; then
+                  echo "##vso[task.logissue type=error]refresh-only plan failed for $(envName)"
+                  exit 1
+                fi
+
+                if [ $REFRESH_EXIT -eq 2 ]; then
+                  echo "##vso[task.logissue type=warning]DRIFT in $(envName): Azure no longer matches state."
+                  terraform show -no-color drift.tfplan | tee drift.txt
+                  DRIFTED=1
+                else
+                  echo "No drift: state matches Azure."
+                  DRIFTED=0
+                fi
+
+                # Separately, check whether committed config has un-applied changes.
+                set +e
+                terraform plan -input=false -lock-timeout=5m -detailed-exitcode -no-color -out=pending.tfplan
+                PENDING_EXIT=$?
+                set -e
+
+                if [ $PENDING_EXIT -eq 1 ]; then
+                  echo "##vso[task.logissue type=error]plan failed for $(envName)"
+                  exit 1
+                fi
+
+                if [ $PENDING_EXIT -eq 2 ]; then
+                  echo "##vso[task.logissue type=warning]UNAPPLIED CHANGES in $(envName): main has changes not yet deployed."
+                  terraform show -no-color pending.tfplan > pending.txt
+                  grep -E '^Plan:' pending.txt || true
+                  PENDING=1
+                else
+                  PENDING=0
+                fi
+
+                if [ "$DRIFTED" = "1" ] || [ "$PENDING" = "1" ]; then
+                  echo ""
+                  echo "Environment $(envName) is not in the state the repository describes."
+                  echo "Fold the change into code, or revert it. Do not ignore it -- the next"
+                  echo "apply will silently overwrite manual changes."
+                  exit 1
+                fi
+
+          - task: PublishPipelineArtifact@1
+            displayName: Publish drift report
+            condition: failed()
+            inputs:
+              targetPath: envs/$(envName)
+              artifact: drift-$(envName)
+              publishLocation: pipeline

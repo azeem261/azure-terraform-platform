@@ -99,3 +99,18 @@ output "bastion_dns_name" {
   description = "Bastion host FQDN, or null when Bastion is disabled."
   value       = try(module.bastion[0].dns_name, null)
 }
+
+output "route_table_ids" {
+  description = "Map of logical route table name to resource ID."
+  value       = { for key, table in module.route_table : key => table.id }
+}
+
+output "nat_gateway_egress_ips" {
+  description = "Map of logical NAT gateway name to its egress public IP addresses. These are what a downstream partner or firewall allow-lists."
+  value       = { for key, gateway in module.nat_gateway : key => gateway.public_ip_addresses }
+}
+
+output "nat_gateway_egress_prefixes" {
+  description = "Map of logical NAT gateway name to its egress CIDR, where a prefix was allocated instead of individual IPs."
+  value       = { for key, gateway in module.nat_gateway : key => gateway.public_ip_prefix }
+}

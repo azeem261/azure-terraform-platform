@@ -16,8 +16,8 @@ directories.
 |---|---|---|
 | Resource group | [`resource-group`](../modules/resource-group) | foundation (always) |
 | Virtual network, subnets, NSGs | [`virtual-network`](../modules/virtual-network) | foundation (always) |
-| Route table / forced tunnelling | [`route-table`](../modules/route-table) | call directly |
-| NAT gateway / stable egress IP | [`nat-gateway`](../modules/nat-gateway) | call directly |
+| Route table / forced tunnelling | [`route-table`](../modules/route-table) | `route_tables` |
+| NAT gateway / stable egress IP | [`nat-gateway`](../modules/nat-gateway) | `nat_gateways` |
 | Private endpoint | [`private-endpoint`](../modules/private-endpoint) | `data.private_endpoints_enabled` |
 | Private DNS zones | [`private-dns-zone`](../modules/private-dns-zone) | `private_dns_zones` |
 | Azure Bastion | [`bastion`](../modules/bastion) | `bastion_enabled` |
@@ -33,7 +33,7 @@ directories.
 | AKS | [`aks`](../modules/aks) | `aks_enabled` |
 | Container registry | [`container-registry`](../modules/container-registry) | `aks.registry_enabled` |
 | App Service (web app) | [`app-service`](../modules/app-service) | `apps.app_service_enabled` |
-| Functions | [`function-app`](../modules/function-app) | call directly |
+| Functions | [`function-app`](../modules/function-app) | `apps.function_app_enabled` |
 | Container Apps | [`container-apps`](../modules/container-apps) | `apps.container_apps_enabled` |
 | Application Gateway + WAF | [`application-gateway`](../modules/application-gateway) | `apps.application_gateway_enabled` |
 | Azure OpenAI / AI Services | [`ai-services`](../modules/ai-services) | `ai_enabled` |
@@ -42,12 +42,11 @@ directories.
 | PostgreSQL Flexible | [`postgresql-flexible`](../modules/postgresql-flexible) | `data.postgresql_enabled` |
 | Cosmos DB | [`cosmosdb`](../modules/cosmosdb) | `data.cosmosdb_enabled` |
 | Event Hubs | [`eventhub`](../modules/eventhub) | `data.eventhub_enabled` |
-| Service Bus | [`service-bus`](../modules/service-bus) | call directly |
-| Redis | [`redis`](../modules/redis) | call directly |
+| Service Bus | [`service-bus`](../modules/service-bus) | `data.service_bus_enabled` |
+| Redis | [`redis`](../modules/redis) | `data.redis_enabled` |
 
-"Call directly" means the module exists and works, but no environment toggle is wired
-for it yet. Use `/az-add-service` to thread it through, or call it from your env
-`main.tf` directly.
+Every module is reachable from `terraform.tfvars`. Nothing requires editing HCL to
+switch on.
 
 ## I need a whole platform, not one service
 
@@ -75,6 +74,8 @@ for it yet. Use `/az-add-service` to thread it through, or call it from your env
 | Find out if something is a block or attribute | `python scripts/azurerm-schema.py type <resource> <arg>` |
 | Check for deprecated resources | `python scripts/azurerm-schema.py deprecated <pattern>` |
 | Regenerate module READMEs | `python scripts/gen-module-docs.py` |
+| Run module tests | `terraform -chdir=modules/naming test` |
+| Catch changes made outside Terraform | `pipelines/drift-detection.yml` (scheduled) |
 | Add a module for a new service | `/az-module <service>` |
 | Add a new stack | `/az-stack <name>` |
 | Expose an existing module in tfvars | `/az-add-service <module> into <stack>` |

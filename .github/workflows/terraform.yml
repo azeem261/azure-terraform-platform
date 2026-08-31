@@ -90,6 +90,26 @@ jobs:
           done
           exit $FAILED
 
+      - name: terraform test
+        run: |
+          # command = plan tests, so no Azure credentials needed.
+          FAILED=0
+          for dir in modules/*/ stacks/*/; do
+            ls "${dir}"tests/*.tftest.hcl >/dev/null 2>&1 || continue
+            echo "--- ${dir}"
+            terraform -chdir="${dir}" init -backend=false -no-color >/dev/null
+            terraform -chdir="${dir}" test -no-color || FAILED=1
+          done
+          exit $FAILED
+
+      - name: Module docs up to date
+        run: |
+          # READMEs are generated from the HCL; a stale one means the docs now lie.
+          if ! python3 scripts/gen-module-docs.py --check; then
+            echo "::error::Regenerate with: python scripts/gen-module-docs.py"
+            exit 1
+          fi
+
       - name: tflint
         continue-on-error: true # advisory until the codebase is clean
         run: |

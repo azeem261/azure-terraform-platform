@@ -29,6 +29,11 @@ output "subnet_ids" {
   value       = module.foundation.subnet_ids
 }
 
+output "egress_ips" {
+  description = "Map of NAT gateway name to its egress public IPs. These are what a downstream partner or firewall allow-lists."
+  value       = module.foundation.nat_gateway_egress_ips
+}
+
 output "bastion_dns_name" {
   description = "Bastion FQDN, or null when Bastion is disabled."
   value       = module.foundation.bastion_dns_name
@@ -66,6 +71,7 @@ output "apps" {
     app_service_staging_hostname  = module.apps[0].app_service_staging_hostname
     container_app_fqdns           = module.apps[0].container_app_fqdns
     application_gateway_public_ip = module.apps[0].application_gateway_public_ip
+    function_app_url              = module.apps[0].function_app_url
   } : null
 }
 
@@ -78,6 +84,8 @@ output "data" {
     postgresql_database_names      = module.data[0].postgresql_database_names
     cosmosdb_endpoint              = module.data[0].cosmosdb_endpoint
     eventhub_namespace_fqdn        = module.data[0].eventhub_namespace_fqdn
+    service_bus_endpoint           = module.data[0].service_bus_endpoint
+    redis_hostname                 = module.data[0].redis_hostname
   } : null
 }
 

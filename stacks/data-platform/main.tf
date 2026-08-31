@@ -106,6 +106,43 @@ module "eventhub" {
   log_analytics_workspace_id = var.foundation.log_analytics_workspace_id
 }
 
+module "service_bus" {
+  source = "../../modules/service-bus"
+  count  = var.service_bus_enabled ? 1 : 0
+
+  namespace_name      = var.foundation.names["servicebus_namespace"]
+  resource_group_name = var.foundation.resource_group_name
+  location            = var.foundation.location
+  tags                = var.foundation.tags
+
+  sku      = var.service_bus_sku
+  capacity = var.service_bus_capacity
+
+  queues = var.service_bus_queues
+  topics = var.service_bus_topics
+
+  log_analytics_workspace_id = var.foundation.log_analytics_workspace_id
+}
+
+module "redis" {
+  source = "../../modules/redis"
+  count  = var.redis_enabled ? 1 : 0
+
+  name                = var.foundation.names["redis_cache"]
+  resource_group_name = var.foundation.resource_group_name
+  location            = var.foundation.location
+  tags                = var.foundation.tags
+
+  sku_name = var.redis_sku_name
+  family   = var.redis_family
+  capacity = var.redis_capacity
+
+  maxmemory_policy                        = var.redis_maxmemory_policy
+  active_directory_authentication_enabled = var.redis_entra_auth_enabled
+
+  log_analytics_workspace_id = var.foundation.log_analytics_workspace_id
+}
+
 module "private_endpoint" {
   source   = "../../modules/private-endpoint"
   for_each = local.private_endpoints

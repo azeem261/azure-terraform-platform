@@ -132,6 +132,34 @@ variable "private_dns_zones" {
   default     = []
 }
 
+variable "route_tables" {
+  description = "Route tables to create and attach, keyed by logical name. subnet_keys names the subnets that get the table. See stacks/platform-foundation for the egress-control pattern."
+  type = map(object({
+    subnet_keys                   = optional(list(string), [])
+    bgp_route_propagation_enabled = optional(bool, true)
+
+    routes = optional(map(object({
+      address_prefix      = string
+      next_hop_type       = string
+      next_hop_ip_address = optional(string)
+    })), {})
+  }))
+  default = {}
+}
+
+variable "nat_gateways" {
+  description = "NAT gateways to create and attach, keyed by logical name. Use one for a stable egress IP a partner can allow-list."
+  type = map(object({
+    subnet_keys = optional(list(string), [])
+
+    zones                   = optional(list(string), [])
+    idle_timeout_in_minutes = optional(number, 4)
+    public_ip_count         = optional(number, 1)
+    public_ip_prefix_length = optional(number)
+  }))
+  default = {}
+}
+
 variable "resource_group_delete_lock_enabled" {
   description = "Place a CanNotDelete lock on the resource group. True for prod."
   type        = bool

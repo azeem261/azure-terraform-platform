@@ -38,6 +38,9 @@ module "foundation" {
   bastion_enabled   = var.bastion_enabled
   private_dns_zones = var.private_dns_zones
 
+  route_tables = var.route_tables
+  nat_gateways = var.nat_gateways
+
   resource_group_delete_lock_enabled = var.resource_group_delete_lock_enabled
 }
 
@@ -53,6 +56,7 @@ locals {
     log_analytics_workspace_id             = module.foundation.log_analytics_workspace_id
     key_vault_id                           = module.foundation.key_vault_id
     storage_account_id                     = module.foundation.storage_account_id
+    storage_account_name                   = module.foundation.storage_account_name
     application_insights_id                = module.foundation.application_insights_id
     application_insights_connection_string = module.foundation.application_insights_connection_string
     private_dns_zone_ids                   = module.foundation.private_dns_zone_ids
@@ -166,6 +170,8 @@ module "apps" {
     log_analytics_workspace_id             = local.foundation.log_analytics_workspace_id
     key_vault_id                           = local.foundation.key_vault_id
     application_insights_connection_string = local.foundation.application_insights_connection_string
+    storage_account_name                   = local.foundation.storage_account_name
+    storage_account_id                     = local.foundation.storage_account_id
   }
 
   app_service_enabled                  = var.apps.app_service_enabled
@@ -182,6 +188,14 @@ module "apps" {
 
   application_gateway_enabled  = var.apps.application_gateway_enabled
   application_gateway_waf_mode = var.apps.application_gateway_waf_mode
+
+  function_app_enabled      = var.apps.function_app_enabled
+  function_app_hosting_plan = var.apps.function_app_hosting_plan
+  function_app_runtime      = var.apps.function_app_runtime
+  function_app_settings     = var.apps.function_app_settings
+
+  function_app_storage_uses_managed_identity = var.apps.function_app_storage_uses_managed_identity
+  function_app_vnet_integration_enabled      = var.apps.function_app_vnet_integration_enabled
 }
 
 module "data" {
@@ -223,6 +237,19 @@ module "data" {
   event_hubs        = var.data.event_hubs
 
   private_endpoints_enabled = var.data.private_endpoints_enabled
+
+  service_bus_enabled  = var.data.service_bus_enabled
+  service_bus_sku      = var.data.service_bus_sku
+  service_bus_capacity = var.data.service_bus_capacity
+  service_bus_queues   = var.data.service_bus_queues
+  service_bus_topics   = var.data.service_bus_topics
+
+  redis_enabled            = var.data.redis_enabled
+  redis_sku_name           = var.data.redis_sku_name
+  redis_family             = var.data.redis_family
+  redis_capacity           = var.data.redis_capacity
+  redis_maxmemory_policy   = var.data.redis_maxmemory_policy
+  redis_entra_auth_enabled = var.data.redis_entra_auth_enabled
 }
 
 module "vms" {

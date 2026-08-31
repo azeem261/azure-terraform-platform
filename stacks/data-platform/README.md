@@ -32,6 +32,8 @@ module "data_platform" {
 - [`eventhub`](../../modules/eventhub)
 - [`postgresql-flexible`](../../modules/postgresql-flexible)
 - [`private-endpoint`](../../modules/private-endpoint)
+- [`redis`](../../modules/redis)
+- [`service-bus`](../../modules/service-bus)
 
 ## Inputs
 
@@ -65,6 +67,17 @@ module "data_platform" {
 | `postgresql_storage_mb` | `number` | `32768` | Storage in MB. Can grow but never shrink. |
 | `postgresql_version` | `string` | `16` | PostgreSQL major version as a string, e.g. "16". |
 | `private_endpoints_enabled` | `bool` | `false` | Create private endpoints for the data services in the endpoints subnet, with DNS registration in the matching privatelink zones. Requires those zones to exist in the foundation. |
+| `redis_capacity` | `number` | `1` | Size within the family. C0 and C1 are shared-core and unsuitable for production latency. Note that scaling down is not supported. |
+| `redis_enabled` | `bool` | `false` | Deploy an Azure Cache for Redis. |
+| `redis_entra_auth_enabled` | `bool` | `false` | Enable Entra ID authentication so applications connect with a managed identity token instead of an access key. |
+| `redis_family` | `string` | `C` | Size family: C for Basic and Standard, P for Premium. |
+| `redis_maxmemory_policy` | `string` | `volatile-lru` | Eviction policy: volatile-lru, allkeys-lru, or noeviction. Use allkeys-lru for a pure cache. |
+| `redis_sku_name` | `string` | `Standard` | Basic (single node, no SLA), Standard (replicated pair), or Premium (clustering, persistence, zones). |
+| `service_bus_capacity` | `number` | `1` | Messaging units for Premium (1, 2, 4, 8, or 16). Ignored on Basic and Standard. |
+| `service_bus_enabled` | `bool` | `false` | Deploy a Service Bus namespace. Use this over Event Hubs when you need per-message handling, ordering, dead-lettering or pub/sub topics rather than a high-throughput event stream. |
+| `service_bus_queues` | `map(object({ max_size_in_megabytes = ...` | `{}` | Queues keyed by name. See the service-bus module for the full field list; the defaults dead-letter on expiry after 10 delivery attempts. |
+| `service_bus_sku` | `string` | `Standard` | Namespace SKU: Basic (queues only), Standard, or Premium (private endpoints, VNet rules, predictable latency). |
+| `service_bus_topics` | `map(object({ max_size_in_megabytes = ...` | `{}` | Topics with their subscriptions, keyed by topic name. A subscription sql_filter uses SQL syntax, e.g. "eventType = 'OrderPlaced'". |
 
 ## Outputs
 
@@ -79,6 +92,11 @@ module "data_platform" {
 | `postgresql_fqdn` | PostgreSQL server FQDN, or null when disabled. Use as the connection host. |
 | `postgresql_password_secret_id` | Key Vault secret ID holding the generated PostgreSQL password, or null. Retrieve it with: az keyvault secret show --id <this>. |
 | `private_endpoint_ip_addresses` | Map of private endpoint key to the private IP assigned to it. |
+| `redis_hostname` | Redis hostname, or null when disabled. Connect on the SSL port with TLS. |
+| `redis_ssl_port` | Redis TLS port, or null when disabled. |
+| `service_bus_endpoint` | Service Bus namespace endpoint, or null when disabled. Clients using Entra ID need only this. |
+| `service_bus_queue_ids` | Map of Service Bus queue name to resource ID. |
+| `service_bus_topic_ids` | Map of Service Bus topic name to resource ID. |
 
 <!-- END_GENERATED_DOCS -->
 

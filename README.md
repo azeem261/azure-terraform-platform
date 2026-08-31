@@ -9,7 +9,7 @@ Everything here validates against **azurerm 4.81** on **Terraform 1.15**.
 modules/     30 single-purpose modules, one Azure service each
 stacks/      6 compositions that solve a whole problem
 envs/        dev / test / prod roots, one state file each
-pipelines/   Azure DevOps: validate -> plan -> gated apply
+pipelines/   Azure DevOps: validate -> plan -> gated apply, plus drift detection
 .github/     GitHub Actions equivalent
 bootstrap/   one-time setup (state backend, pipeline identity)
 scripts/     tf wrapper, schema query, estate discovery, import, doc generator
@@ -133,6 +133,8 @@ These are deliberate, and the reasoning is in each module's header comment.
   and `purge_soft_delete_on_destroy = false`.
 - **Apply what was reviewed.** The pipeline applies a published plan artifact, never a
   fresh plan generated after approval.
+- **Drift is surfaced, not discovered later.** A scheduled pipeline plans every
+  environment and fails when Azure stops matching state.
 - **Contributor + RBAC Administrator, never Owner** for the pipeline identity.
 
 ## Working on it

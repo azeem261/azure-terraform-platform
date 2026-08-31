@@ -13,6 +13,10 @@ locals {
   app_service_created    = var.app_service_enabled
   container_apps_created = var.container_apps_enabled && length(var.container_apps) > 0
 
+  # Functions need a runtime storage account; fall back to the foundation's.
+  function_storage_name = coalesce(var.function_app_storage_account_name, var.foundation.storage_account_name)
+  function_app_created  = var.function_app_enabled && local.function_storage_name != null
+
   # A gateway site needs every field present, since the sites variable is a strict
   # object type. These are the shared defaults for the auto-derived entries.
   site_defaults = {
@@ -117,6 +121,29 @@ module "application_gateway" {
   log_analytics_workspace_id = var.foundation.log_analytics_workspace_id
 }
 
+module "function_app" {
+  source = "../../modules/function-app"
+  count  = local.function_app_created ? 1 : 0
+
+  name                = var.foundation.names["function_app"]
+  resource_group_name = var.foundation.resource_group_name
+  location            = var.foundation.location
+  tags                = var.foundation.tags
+
+  hosting_plan      = var.function_app_hosting_plan
+  service_plan_name = "asp-${var.foundation.names["function_app"]}"
+  runtime           = var.function_app_runtime
+  app_settings      = var.function_app_settings
+
+  storage_account_name          = local.function_storage_name
+  storage_uses_managed_identity = var.function_app_storage_uses_managed_identity
+
+  vnet_integration_subnet_id = var.function_app_vnet_integration_enabled ? var.foundation.subnet_ids["apps"] : null
+
+  application_insights_connection_string = var.foundation.application_insights_connection_string
+  log_analytics_workspace_id             = var.foundation.log_analytics_workspace_id
+}
+
 # Let the apps read secrets from the platform Key Vault, so app settings can use
 # @Microsoft.KeyVault(SecretUri=...) references instead of literal values.
 module "app_key_vault_access" {
@@ -139,6 +166,36 @@ module "app_key_vault_access" {
         role_definition_name = "Key Vault Secrets User"
         principal_type       = "ServicePrincipal"
       } if principal_id != null
+    } : {},
+    local.function_app_created && var.foundation.key_vault_id != null ? {
+      function_app_secrets = {
+        scope                = var.foundation.key_vault_id
+        principal_id         = module.function_app[0].identity_principal_id
+        role_definition_name = "Key Vault Secrets User"
+        principal_type       = "ServicePrincipal"
+      }
+    } : {},
+    # Runtime storage access for a keyless function app. Blob alone is not enough:
+    # without Queue and Table, timer and durable triggers fail silently.
+    local.function_app_created && var.function_app_storage_uses_managed_identity && var.foundation.storage_account_id != null ? {
+      function_storage_blob = {
+        scope                = var.foundation.storage_account_id
+        principal_id         = module.function_app[0].identity_principal_id
+        role_definition_name = "Storage Blob Data Owner"
+        principal_type       = "ServicePrincipal"
+      }
+      function_storage_queue = {
+        scope                = var.foundation.storage_account_id
+        principal_id         = module.function_app[0].identity_principal_id
+        role_definition_name = "Storage Queue Data Contributor"
+        principal_type       = "ServicePrincipal"
+      }
+      function_storage_table = {
+        scope                = var.foundation.storage_account_id
+        principal_id         = module.function_app[0].identity_principal_id
+        role_definition_name = "Storage Table Data Contributor"
+        principal_type       = "ServicePrincipal"
+      }
     } : {},
   )
 }

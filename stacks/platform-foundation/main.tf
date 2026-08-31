@@ -36,7 +36,69 @@ locals {
   }
 
   # An explicitly supplied map wins; an empty one means "use the derived layout".
-  subnets = length(var.subnets) > 0 ? var.subnets : local.default_subnets
+  subnets_base = length(var.subnets) > 0 ? var.subnets : local.default_subnets
+
+  # Route table and NAT gateway IDs, indexed by the subnet they attach to. flatten of
+  # an empty list yields [], so these are safely {} when the caller creates none.
+  subnet_route_table_ids = {
+    for pair in flatten([
+      for key, table in var.route_tables : [
+        for subnet_key in table.subnet_keys : {
+          subnet = subnet_key
+          id     = module.route_table[key].id
+        }
+      ]
+    ]) : pair.subnet => pair.id
+  }
+
+  subnet_nat_gateway_ids = {
+    for pair in flatten([
+      for key, gateway in var.nat_gateways : [
+        for subnet_key in gateway.subnet_keys : {
+          subnet = subnet_key
+          id     = module.nat_gateway[key].id
+        }
+      ]
+    ]) : pair.subnet => pair.id
+  }
+
+  # Fold the computed IDs into the subnet definitions. An ID set explicitly on the
+  # subnet still wins, so a caller can point at a table this stack did not create.
+  subnets = {
+    for key, subnet in local.subnets_base : key => merge(subnet, {
+      route_table_id = coalesce(subnet.route_table_id, try(local.subnet_route_table_ids[key], null))
+      nat_gateway_id = coalesce(subnet.nat_gateway_id, try(local.subnet_nat_gateway_ids[key], null))
+    })
+  }
+}
+
+# Created before the network, because the subnets reference their IDs.
+module "route_table" {
+  source   = "../../modules/route-table"
+  for_each = var.route_tables
+
+  name                = "rt-${each.key}-${module.naming.suffix}"
+  resource_group_name = module.resource_group.name
+  location            = module.naming.location
+  tags                = module.naming.tags
+
+  bgp_route_propagation_enabled = each.value.bgp_route_propagation_enabled
+  routes                        = each.value.routes
+}
+
+module "nat_gateway" {
+  source   = "../../modules/nat-gateway"
+  for_each = var.nat_gateways
+
+  name                = "ng-${each.key}-${module.naming.suffix}"
+  resource_group_name = module.resource_group.name
+  location            = module.naming.location
+  tags                = module.naming.tags
+
+  zones                   = each.value.zones
+  idle_timeout_in_minutes = each.value.idle_timeout_in_minutes
+  public_ip_count         = each.value.public_ip_count
+  public_ip_prefix_length = each.value.public_ip_prefix_length
 }
 
 module "naming" {

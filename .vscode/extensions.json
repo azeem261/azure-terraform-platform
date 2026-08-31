@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "hashicorp.terraform",
+    "ms-azuretools.vscode-azureterraform",
+    "ms-vscode.powershell",
+    "editorconfig.editorconfig",
+    "redhat.vscode-yaml",
+    "ms-python.python"
+  ]
+}

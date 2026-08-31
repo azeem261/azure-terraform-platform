@@ -28,6 +28,7 @@ module "app_platform" {
 - [`app-service`](../../modules/app-service)
 - [`application-gateway`](../../modules/application-gateway)
 - [`container-apps`](../../modules/container-apps)
+- [`function-app`](../../modules/function-app)
 - [`role-assignment`](../../modules/role-assignment)
 
 ## Inputs
@@ -56,6 +57,13 @@ module "app_platform" {
 | `container_apps_enabled` | `bool` | `false` | Deploy a Container Apps environment and apps. Choose this over App Service when you want scale-to-zero, revisions, or several services sharing an environment. |
 | `container_apps_internal_only` | `bool` | `false` | Give the Container Apps environment an internal load balancer only, so apps are reachable from the VNet but not the internet. Front it with Application Gateway to publish. |
 | `container_apps_secrets` | `map(string)` | `{}` | Secret values available to the container apps, keyed by secret name. Reference them from an app via secret_env. **(sensitive)** |
+| `function_app_enabled` | `bool` | `false` | Deploy a Linux function app. Requires a storage account for the runtime, which the foundation provides. |
+| `function_app_hosting_plan` | `string` | `consumption` | consumption (scales to zero, cold starts, no VNet integration), premium (pre-warmed, VNet integration, no execution cap), or dedicated (runs on an App Service plan you already pay for). |
+| `function_app_runtime` | `object({ dotnet_version = optional(st...` | `{ dotnet_version = "8.0" us...` | Function runtime. Set exactly one field, e.g. { python_version = "3.12" } or { node_version = "20" }. |
+| `function_app_settings` | `map(string)` | `{}` | Application settings for the function app. Reference secrets as @Microsoft.KeyVault(SecretUri=...). |
+| `function_app_storage_account_name` | `string` | `null` | Runtime storage account name. Defaults to the foundation's workload storage account. |
+| `function_app_storage_uses_managed_identity` | `bool` | `false` | Authenticate to the runtime storage account with managed identity rather than a key. The identity then needs Storage Blob Data Owner plus Queue and Table Data Contributor; Blob alone leaves timer triggers silently broken. |
+| `function_app_vnet_integration_enabled` | `bool` | `false` | Integrate the function app with the apps subnet. Requires the premium or dedicated plan; ignored on consumption. |
 
 ## Outputs
 
@@ -69,6 +77,8 @@ module "app_platform" {
 | `container_app_fqdns` | Map of container app name to its ingress FQDN. |
 | `container_app_identity_principal_ids` | Map of container app name to its identity principal ID. |
 | `container_apps_environment_id` | Container Apps environment ID, or null when disabled. |
+| `function_app_identity_principal_id` | Principal ID of the function app identity, or null. |
+| `function_app_url` | HTTPS URL of the function app, or null when disabled. |
 
 <!-- END_GENERATED_DOCS -->
 

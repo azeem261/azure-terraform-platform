@@ -61,6 +61,38 @@ steps:
 
         exit $FAILED
 
+  - task: Bash@3
+    displayName: terraform test
+    inputs:
+      targetType: inline
+      workingDirectory: $(System.DefaultWorkingDirectory)
+      script: |
+        set -euo pipefail
+        # Modules with tests run them. These use command = plan and need no Azure
+        # credentials, so they belong in the unauthenticated validate stage.
+        FAILED=0
+        for dir in modules/*/ stacks/*/; do
+          ls "${dir}"tests/*.tftest.hcl >/dev/null 2>&1 || continue
+          echo "--- ${dir}"
+          terraform -chdir="${dir}" init -backend=false -no-color >/dev/null
+          terraform -chdir="${dir}" test -no-color || FAILED=1
+        done
+        exit $FAILED
+
+  - task: Bash@3
+    displayName: Module docs up to date
+    inputs:
+      targetType: inline
+      workingDirectory: $(System.DefaultWorkingDirectory)
+      script: |
+        set -euo pipefail
+        # READMEs are generated from the HCL. A stale one means someone changed a
+        # variable description without regenerating, so the docs now lie.
+        if ! python3 scripts/gen-module-docs.py --check; then
+          echo "##vso[task.logissue type=error]Regenerate with: python scripts/gen-module-docs.py"
+          exit 1
+        fi
+
   - ${{ if eq(parameters.runTflint, true) }}:
     - task: Bash@3
       displayName: tflint

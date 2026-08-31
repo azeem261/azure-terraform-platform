@@ -37,3 +37,13 @@ output "application_gateway_waf_policy_id" {
   description = "WAF policy ID, or null when the gateway or WAF is disabled."
   value       = try(module.application_gateway[0].waf_policy_id, null)
 }
+
+output "function_app_url" {
+  description = "HTTPS URL of the function app, or null when disabled."
+  value       = try(module.function_app[0].url, null)
+}
+
+output "function_app_identity_principal_id" {
+  description = "Principal ID of the function app identity, or null."
+  value       = try(module.function_app[0].identity_principal_id, null)
+}

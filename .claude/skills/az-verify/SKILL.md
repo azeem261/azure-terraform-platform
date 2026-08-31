@@ -57,14 +57,31 @@ This needs no Azure credentials, so it always works.
    PY
    ```
 
-4. **tflint**, only if it is installed (`command -v tflint`). If it is missing, say so
+4. **Run module tests.** These use `command = plan`, so they need no Azure credentials:
+
+   ```bash
+   for dir in modules/*/ stacks/*/; do
+     ls "${dir}"tests/*.tftest.hcl >/dev/null 2>&1 || continue
+     echo "--- ${dir}"
+     terraform -chdir="${dir}" test -no-color
+   done
+   ```
+
+5. **Module docs are current.** READMEs are generated from the HCL, so a stale one
+   means the documentation now contradicts the code:
+
+   ```bash
+   python scripts/gen-module-docs.py --check
+   ```
+
+6. **tflint**, only if it is installed (`command -v tflint`). If it is missing, say so
    and move on rather than trying to install it.
 
    ```bash
    tflint --init && tflint --recursive --format compact
    ```
 
-5. **Env roots stay in sync.** `envs/dev`, `envs/test` and `envs/prod` must have
+7. **Env roots stay in sync.** `envs/dev`, `envs/test` and `envs/prod` must have
    identical `main.tf`, `variables.tf`, `variables-addons.tf` and `outputs.tf`:
 
    ```bash

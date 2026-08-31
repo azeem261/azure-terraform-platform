@@ -163,3 +163,98 @@ variable "private_endpoints_enabled" {
   type        = bool
   default     = false
 }
+
+variable "service_bus_enabled" {
+  description = "Deploy a Service Bus namespace. Use this over Event Hubs when you need per-message handling, ordering, dead-lettering or pub/sub topics rather than a high-throughput event stream."
+  type        = bool
+  default     = false
+}
+
+variable "service_bus_sku" {
+  description = "Namespace SKU: Basic (queues only), Standard, or Premium (private endpoints, VNet rules, predictable latency)."
+  type        = string
+  default     = "Standard"
+}
+
+variable "service_bus_capacity" {
+  description = "Messaging units for Premium (1, 2, 4, 8, or 16). Ignored on Basic and Standard."
+  type        = number
+  default     = 1
+}
+
+variable "service_bus_queues" {
+  description = "Queues keyed by name. See the service-bus module for the full field list; the defaults dead-letter on expiry after 10 delivery attempts."
+  type = map(object({
+    max_size_in_megabytes = optional(number, 1024)
+    default_message_ttl   = optional(string)
+    lock_duration         = optional(string, "PT1M")
+
+    max_delivery_count                      = optional(number, 10)
+    dead_lettering_on_message_expiration    = optional(bool, true)
+    requires_duplicate_detection            = optional(bool, false)
+    duplicate_detection_history_time_window = optional(string, "PT10M")
+    requires_session                        = optional(bool, false)
+    partitioning_enabled                    = optional(bool, false)
+    batched_operations_enabled              = optional(bool, true)
+    express_enabled                         = optional(bool, false)
+  }))
+  default = {}
+}
+
+variable "service_bus_topics" {
+  description = "Topics with their subscriptions, keyed by topic name. A subscription sql_filter uses SQL syntax, e.g. \"eventType = 'OrderPlaced'\"."
+  type = map(object({
+    max_size_in_megabytes        = optional(number, 1024)
+    default_message_ttl          = optional(string)
+    requires_duplicate_detection = optional(bool, false)
+    partitioning_enabled         = optional(bool, false)
+    batched_operations_enabled   = optional(bool, true)
+
+    subscriptions = optional(map(object({
+      max_delivery_count                        = optional(number, 10)
+      lock_duration                             = optional(string, "PT1M")
+      dead_lettering_on_message_expiration      = optional(bool, true)
+      dead_lettering_on_filter_evaluation_error = optional(bool, true)
+      requires_session                          = optional(bool, false)
+      default_message_ttl                       = optional(string)
+      sql_filter                                = optional(string)
+    })), {})
+  }))
+  default = {}
+}
+
+variable "redis_enabled" {
+  description = "Deploy an Azure Cache for Redis."
+  type        = bool
+  default     = false
+}
+
+variable "redis_sku_name" {
+  description = "Basic (single node, no SLA), Standard (replicated pair), or Premium (clustering, persistence, zones)."
+  type        = string
+  default     = "Standard"
+}
+
+variable "redis_family" {
+  description = "Size family: C for Basic and Standard, P for Premium."
+  type        = string
+  default     = "C"
+}
+
+variable "redis_capacity" {
+  description = "Size within the family. C0 and C1 are shared-core and unsuitable for production latency. Note that scaling down is not supported."
+  type        = number
+  default     = 1
+}
+
+variable "redis_maxmemory_policy" {
+  description = "Eviction policy: volatile-lru, allkeys-lru, or noeviction. Use allkeys-lru for a pure cache."
+  type        = string
+  default     = "volatile-lru"
+}
+
+variable "redis_entra_auth_enabled" {
+  description = "Enable Entra ID authentication so applications connect with a managed identity token instead of an access key."
+  type        = bool
+  default     = false
+}

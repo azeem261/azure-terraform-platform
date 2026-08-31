@@ -1,0 +1,13 @@
+# Review routing. Replace the placeholders with real GitHub teams or usernames
+# before relying on this, or delete the file.
+#
+# Everything needs a platform review by default.
+*                       @REPLACE-WITH-YOUR-TEAM
+
+# Production configuration and anything that grants access deserves a closer look.
+/envs/prod/             @REPLACE-WITH-YOUR-TEAM
+/bootstrap/             @REPLACE-WITH-YOUR-TEAM
+/pipelines/             @REPLACE-WITH-YOUR-TEAM
+/.github/workflows/     @REPLACE-WITH-YOUR-TEAM
+/modules/role-assignment/ @REPLACE-WITH-YOUR-TEAM
+/modules/key-vault/     @REPLACE-WITH-YOUR-TEAM

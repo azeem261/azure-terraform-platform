@@ -9,6 +9,8 @@ variable "foundation" {
     log_analytics_workspace_id             = optional(string)
     key_vault_id                           = optional(string)
     application_insights_connection_string = optional(string)
+    storage_account_name                   = optional(string)
+    storage_account_id                     = optional(string)
   })
 }
 
@@ -158,4 +160,58 @@ variable "application_gateway_waf_mode" {
   description = "WAF mode: Detection or Prevention. Start in Detection and review the logs before enforcing."
   type        = string
   default     = "Detection"
+}
+
+variable "function_app_enabled" {
+  description = "Deploy a Linux function app. Requires a storage account for the runtime, which the foundation provides."
+  type        = bool
+  default     = false
+}
+
+variable "function_app_hosting_plan" {
+  description = "consumption (scales to zero, cold starts, no VNet integration), premium (pre-warmed, VNet integration, no execution cap), or dedicated (runs on an App Service plan you already pay for)."
+  type        = string
+  default     = "consumption"
+}
+
+variable "function_app_runtime" {
+  description = "Function runtime. Set exactly one field, e.g. { python_version = \"3.12\" } or { node_version = \"20\" }."
+  type = object({
+    dotnet_version              = optional(string)
+    use_dotnet_isolated_runtime = optional(bool)
+    node_version                = optional(string)
+    python_version              = optional(string)
+    java_version                = optional(string)
+    powershell_core_version     = optional(string)
+    docker_image_name           = optional(string)
+    docker_registry_url         = optional(string)
+  })
+  default = {
+    dotnet_version              = "8.0"
+    use_dotnet_isolated_runtime = true
+  }
+}
+
+variable "function_app_settings" {
+  description = "Application settings for the function app. Reference secrets as @Microsoft.KeyVault(SecretUri=...)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "function_app_storage_account_name" {
+  description = "Runtime storage account name. Defaults to the foundation's workload storage account."
+  type        = string
+  default     = null
+}
+
+variable "function_app_storage_uses_managed_identity" {
+  description = "Authenticate to the runtime storage account with managed identity rather than a key. The identity then needs Storage Blob Data Owner plus Queue and Table Data Contributor; Blob alone leaves timer triggers silently broken."
+  type        = bool
+  default     = false
+}
+
+variable "function_app_vnet_integration_enabled" {
+  description = "Integrate the function app with the apps subnet. Requires the premium or dedicated plan; ignored on consumption."
+  type        = bool
+  default     = false
 }

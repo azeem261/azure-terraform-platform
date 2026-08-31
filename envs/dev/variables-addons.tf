@@ -211,6 +211,27 @@ variable "apps" {
 
     application_gateway_enabled  = optional(bool, false)
     application_gateway_waf_mode = optional(string, "Detection")
+
+    function_app_enabled      = optional(bool, false)
+    function_app_hosting_plan = optional(string, "consumption")
+    function_app_settings     = optional(map(string), {})
+
+    function_app_runtime = optional(object({
+      dotnet_version              = optional(string)
+      use_dotnet_isolated_runtime = optional(bool)
+      node_version                = optional(string)
+      python_version              = optional(string)
+      java_version                = optional(string)
+      powershell_core_version     = optional(string)
+      docker_image_name           = optional(string)
+      docker_registry_url         = optional(string)
+      }), {
+      dotnet_version              = "8.0"
+      use_dotnet_isolated_runtime = true
+    })
+
+    function_app_storage_uses_managed_identity = optional(bool, false)
+    function_app_vnet_integration_enabled      = optional(bool, false)
   })
   default = {}
 }
@@ -283,6 +304,50 @@ variable "data" {
     })), {})
 
     private_endpoints_enabled = optional(bool, false)
+
+    service_bus_enabled  = optional(bool, false)
+    service_bus_sku      = optional(string, "Standard")
+    service_bus_capacity = optional(number, 1)
+
+    service_bus_queues = optional(map(object({
+      max_size_in_megabytes = optional(number, 1024)
+      default_message_ttl   = optional(string)
+      lock_duration         = optional(string, "PT1M")
+
+      max_delivery_count                      = optional(number, 10)
+      dead_lettering_on_message_expiration    = optional(bool, true)
+      requires_duplicate_detection            = optional(bool, false)
+      duplicate_detection_history_time_window = optional(string, "PT10M")
+      requires_session                        = optional(bool, false)
+      partitioning_enabled                    = optional(bool, false)
+      batched_operations_enabled              = optional(bool, true)
+      express_enabled                         = optional(bool, false)
+    })), {})
+
+    service_bus_topics = optional(map(object({
+      max_size_in_megabytes        = optional(number, 1024)
+      default_message_ttl          = optional(string)
+      requires_duplicate_detection = optional(bool, false)
+      partitioning_enabled         = optional(bool, false)
+      batched_operations_enabled   = optional(bool, true)
+
+      subscriptions = optional(map(object({
+        max_delivery_count                        = optional(number, 10)
+        lock_duration                             = optional(string, "PT1M")
+        dead_lettering_on_message_expiration      = optional(bool, true)
+        dead_lettering_on_filter_evaluation_error = optional(bool, true)
+        requires_session                          = optional(bool, false)
+        default_message_ttl                       = optional(string)
+        sql_filter                                = optional(string)
+      })), {})
+    })), {})
+
+    redis_enabled            = optional(bool, false)
+    redis_sku_name           = optional(string, "Standard")
+    redis_family             = optional(string, "C")
+    redis_capacity           = optional(number, 1)
+    redis_maxmemory_policy   = optional(string, "volatile-lru")
+    redis_entra_auth_enabled = optional(bool, false)
   })
   default = {}
 }
