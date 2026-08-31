@@ -1,7 +1,7 @@
 # Catalog — find it fast
 
 One page to answer "where is the thing for X". Start here rather than browsing
-directories.
+directories. For commands and errors, see [../CHEATSHEET.md](../CHEATSHEET.md).
 
 - **Recipes** for multi-step situations: [COOKBOOK.md](COOKBOOK.md)
 - **Errors** and what they mean: [troubleshooting.md](troubleshooting.md)
