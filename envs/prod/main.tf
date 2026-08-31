@@ -41,6 +41,12 @@ module "foundation" {
   route_tables = var.route_tables
   nat_gateways = var.nat_gateways
 
+  grafana_enabled               = var.grafana_enabled
+  grafana_sku                   = var.grafana_sku
+  grafana_admin_principal_ids   = var.grafana_admin_principal_ids
+  grafana_viewer_principal_ids  = var.grafana_viewer_principal_ids
+  grafana_monitor_reader_scopes = var.grafana_monitor_reader_scopes
+
   resource_group_delete_lock_enabled = var.resource_group_delete_lock_enabled
 }
 

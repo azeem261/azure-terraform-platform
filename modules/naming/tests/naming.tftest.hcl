@@ -201,16 +201,40 @@ run "extra_tags_override_generated_ones" {
   }
 }
 
-run "invalid_environment_is_rejected" {
+run "qa_and_uat_are_accepted" {
   command = plan
 
   variables {
-    environment = "production"
+    environment = "qa"
   }
 
-  # The variable validation should catch this: "production" is not one of the accepted
-  # short codes, and silently accepting it would produce names inconsistent with the
-  # rest of the estate.
+  assert {
+    condition     = output.names["resource_group"] == "rg-payments-qa-weu-001"
+    error_message = "qa is a real environment code on many estates, got ${output.names["resource_group"]}"
+  }
+}
+
+run "uat_is_accepted" {
+  command = plan
+
+  variables {
+    environment = "uat"
+  }
+
+  assert {
+    condition     = output.names["resource_group"] == "rg-payments-uat-weu-001"
+    error_message = "Got ${output.names["resource_group"]}"
+  }
+}
+
+run "environment_shape_is_enforced" {
+  command = plan
+
+  variables {
+    environment = "Production-East"
+  }
+
+  # Uppercase and dashes would break the compacted name forms.
   expect_failures = [
     var.environment,
   ]

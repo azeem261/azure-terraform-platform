@@ -31,7 +31,7 @@ usage() {
   cat <<'USAGE'
 Usage: ./scripts/tf.sh <env> <action> [extra args]
 
-  env     dev | test | prod
+  env     any directory under envs/ (dev, qa, staging, uat, prod, ...)
   action  init | plan | apply | destroy | output | fmt | validate | show | refresh | console
 USAGE
   exit 1
@@ -39,10 +39,17 @@ USAGE
 
 [ -n "$ENVIRONMENT" ] && [ -n "$ACTION" ] || usage
 
-case "$ENVIRONMENT" in
-  dev|test|prod) ;;
-  *) red "Unknown environment: $ENVIRONMENT"; usage ;;
-esac
+# Environments are discovered from envs/, so one created with new-environment.sh
+# works here with no edit.
+if [ ! -d "$REPO_ROOT/envs/$ENVIRONMENT" ]; then
+  red "No such environment: $ENVIRONMENT"
+  AVAILABLE=$(find "$REPO_ROOT/envs" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | sort | tr '
+' ' ')
+  red "Available: $AVAILABLE"
+  red ""
+  red "Create one with: ./scripts/new-environment.sh --name $ENVIRONMENT --address-space <cidr>"
+  exit 1
+fi
 
 ENV_DIR="$REPO_ROOT/envs/$ENVIRONMENT"
 BACKEND_FILE="$ENV_DIR/backend.hcl"
@@ -86,8 +93,15 @@ fi
 
 # --- guard rails -------------------------------------------------------------
 
-if [ "$ACTION" = "destroy" ] && [ "$ENVIRONMENT" = "prod" ] && [ "${I_REALLY_MEAN_IT:-0}" != "1" ]; then
-  red "Refusing to destroy prod. Set I_REALLY_MEAN_IT=1 if this is genuinely intended."
+# Every production-grade tier is protected, not just one named "prod".
+case " prod production preprod uat " in
+  *" $ENVIRONMENT "*) PROTECTED=1 ;;
+  *) PROTECTED=0 ;;
+esac
+
+if [ "$ACTION" = "destroy" ] && [ "$PROTECTED" = "1" ] && [ "${I_REALLY_MEAN_IT:-0}" != "1" ]; then
+  red "Refusing to destroy $ENVIRONMENT (protected tier)."
+  red "Set I_REALLY_MEAN_IT=1 if this is genuinely intended."
   exit 1
 fi
 

@@ -114,3 +114,13 @@ output "nat_gateway_egress_prefixes" {
   description = "Map of logical NAT gateway name to its egress CIDR, where a prefix was allocated instead of individual IPs."
   value       = { for key, gateway in module.nat_gateway : key => gateway.public_ip_prefix }
 }
+
+output "grafana_endpoint" {
+  description = "Managed Grafana URL, or null when disabled. Note that Azure Contributor does not grant access to the dashboards; a Grafana role does."
+  value       = try(module.grafana[0].endpoint, null)
+}
+
+output "grafana_identity_principal_id" {
+  description = "Principal ID of the Grafana workspace identity, or null. Grant this Monitoring Reader on anything else you want to chart."
+  value       = try(module.grafana[0].identity_principal_id, null)
+}

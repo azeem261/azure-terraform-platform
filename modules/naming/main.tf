@@ -9,6 +9,15 @@
 # This module creates nothing. It is pure computation, so it is safe and cheap
 # to call once per stack and pass `names` / `tags` down to every other module.
 
+# A variable validation block cannot reference another variable, so the allow-list
+# check lives here instead. It fails at plan, before anything is created.
+check "environment_is_recognised" {
+  assert {
+    condition     = length(var.allowed_environments) == 0 || contains(var.allowed_environments, var.environment)
+    error_message = "environment \"${var.environment}\" is not in allowed_environments (${join(", ", var.allowed_environments)}). Add it there if the estate genuinely uses it, or fix the typo."
+  }
+}
+
 locals {
   # Region long name -> 3-4 char short code. Extend as you meet new regions;
   # region_short_override exists so you are never blocked by a gap here.

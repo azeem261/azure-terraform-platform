@@ -29,6 +29,7 @@ module "platform_foundation" {
 - [`bastion`](../../modules/bastion)
 - [`key-vault`](../../modules/key-vault)
 - [`log-analytics`](../../modules/log-analytics)
+- [`managed-grafana`](../../modules/managed-grafana)
 - [`naming`](../../modules/naming)
 - [`nat-gateway`](../../modules/nat-gateway)
 - [`private-dns-zone`](../../modules/private-dns-zone)
@@ -59,6 +60,13 @@ module "platform_foundation" {
 | `criticality` | `string` | `medium` | Business criticality tag: low, medium, high, or mission-critical. |
 | `data_classification` | `string` | `internal` | Data classification tag: public, internal, confidential, or restricted. |
 | `extra_tags` | `map(string)` | `{}` | Additional tags merged over the generated defaults. |
+| `grafana_admin_principal_ids` | `list(string)` | `[]` | Principals granted Grafana Admin. Note that Azure Contributor does NOT grant dashboard access; this does. |
+| `grafana_enabled` | `bool` | `false` | Deploy Azure Managed Grafana, wired to read the estate's metrics. The workspace identity is granted Monitoring Reader on the resource group automatically. |
+| `grafana_major_version` | `string` | `11` | Grafana major version, e.g. "11". |
+| `grafana_monitor_reader_scopes` | `list(string)` | `[]` | Extra scopes to grant the Grafana identity Monitoring Reader on, beyond this stack's own resource group. Use a subscription ID to chart the whole estate. |
+| `grafana_sku` | `string` | `Standard` | Managed Grafana SKU: Standard, or Essential for a cheaper sandbox with no SLA. |
+| `grafana_viewer_principal_ids` | `list(string)` | `[]` | Principals granted Grafana Viewer, which is the right role for most of the team. |
+| `grafana_zone_redundancy_enabled` | `bool` | `false` | Spread Grafana across availability zones. Standard SKU only, and fixed at creation. |
 | `grant_current_principal_key_vault_admin` | `bool` | `true` | Grant the identity running Terraform Key Vault Administrator, so the same apply can write secrets. |
 | `instance` | `string` | `001` | Instance number for names, e.g. "001". Set "" to omit. |
 | `key_vault_admin_principal_ids` | `list(string)` | `[]` | Principals granted Key Vault Administrator, e.g. your platform team group object ID. |
@@ -86,6 +94,8 @@ module "platform_foundation" {
 | `application_insights_connection_string` | App Insights connection string, or null when disabled. Sensitive. **(sensitive)** |
 | `application_insights_id` | App Insights component ID, or null when disabled. |
 | `bastion_dns_name` | Bastion host FQDN, or null when Bastion is disabled. |
+| `grafana_endpoint` | Managed Grafana URL, or null when disabled. Note that Azure Contributor does not grant access to the dashboards; a Grafana role does. |
+| `grafana_identity_principal_id` | Principal ID of the Grafana workspace identity, or null. Grant this Monitoring Reader on anything else you want to chart. |
 | `key_vault_id` | Key Vault resource ID. |
 | `key_vault_uri` | Key Vault data-plane URI. |
 | `location` | Normalised region name. |

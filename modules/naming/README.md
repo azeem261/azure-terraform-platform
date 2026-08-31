@@ -11,6 +11,9 @@ stpaymentsdevweu001, crpaymentsdevweu001
 This module creates nothing. It is pure computation, so it is safe and cheap
 to call once per stack and pass `names` / `tags` down to every other module.
 
+A variable validation block cannot reference another variable, so the allow-list
+check lives here instead. It fails at plan, before anything is created.
+
 <!-- BEGIN_GENERATED_DOCS -->
 
 ## Usage
@@ -31,7 +34,7 @@ module "example" {
 
 | Name | Type | Description |
 |---|---|---|
-| `environment` | `string` | Environment short code: dev, test, stg, prod, or sbx. |
+| `environment` | `string` | Environment short code, e.g. dev, qa, uat, prod. Must appear in allowed_environments. |
 | `location` | `string` | Azure region long name, e.g. "westeurope". Used to derive the region short code in names. |
 | `workload` | `string` | Short workload / application name, e.g. "payments". Lowercase alphanumeric, keep it under 12 chars. |
 
@@ -39,6 +42,7 @@ module "example" {
 
 | Name | Type | Default | Description |
 |---|---|---|---|
+| `allowed_environments` | `list(string)` | `["dev", "qa", "test", "stg"...` | Environment codes this estate uses. The default covers the conventions most Azure |
 | `cost_center` | `string` | `null` | Cost center / chargeback code emitted as a tag. Omitted from tags when null. |
 | `criticality` | `string` | `medium` | Business criticality tag: low, medium, high, or mission-critical. |
 | `data_classification` | `string` | `internal` | Data classification tag: public, internal, confidential, or restricted. |

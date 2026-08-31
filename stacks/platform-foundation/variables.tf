@@ -338,3 +338,45 @@ variable "nat_gateways" {
   }))
   default = {}
 }
+
+variable "grafana_enabled" {
+  description = "Deploy Azure Managed Grafana, wired to read the estate's metrics. The workspace identity is granted Monitoring Reader on the resource group automatically."
+  type        = bool
+  default     = false
+}
+
+variable "grafana_sku" {
+  description = "Managed Grafana SKU: Standard, or Essential for a cheaper sandbox with no SLA."
+  type        = string
+  default     = "Standard"
+}
+
+variable "grafana_major_version" {
+  description = "Grafana major version, e.g. \"11\"."
+  type        = string
+  default     = "11"
+}
+
+variable "grafana_zone_redundancy_enabled" {
+  description = "Spread Grafana across availability zones. Standard SKU only, and fixed at creation."
+  type        = bool
+  default     = false
+}
+
+variable "grafana_admin_principal_ids" {
+  description = "Principals granted Grafana Admin. Note that Azure Contributor does NOT grant dashboard access; this does."
+  type        = list(string)
+  default     = []
+}
+
+variable "grafana_viewer_principal_ids" {
+  description = "Principals granted Grafana Viewer, which is the right role for most of the team."
+  type        = list(string)
+  default     = []
+}
+
+variable "grafana_monitor_reader_scopes" {
+  description = "Extra scopes to grant the Grafana identity Monitoring Reader on, beyond this stack's own resource group. Use a subscription ID to chart the whole estate."
+  type        = list(string)
+  default     = []
+}

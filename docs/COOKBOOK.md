@@ -477,7 +477,152 @@ versus what state believes, without proposing changes. Then `terraform apply
 **Never** hand-edit a state file. Use `terraform state mv`, `terraform state rm` and
 `import` blocks, all of which are reviewable.
 
-## 15. Hand the repo to somebody else
+## 15. Move a workload from Container Apps to AKS
+
+A common trajectory: a team starts on ACA because it is fast, then moves to AKS when
+they need DaemonSets, custom admission control, GPU nodes, or an existing Helm estate.
+
+**Do not flip a switch.** Run both, shift traffic, then remove the old one. The whole
+point is that you can go back on Tuesday afternoon.
+
+### Before you start, be honest about why
+
+ACA is not a worse AKS -- it is a different trade. You lose scale-to-zero, managed
+revisions and per-app ingress, and you take on cluster upgrades, node patching and
+capacity planning. If the reason is "we need Kubernetes", that is not a reason. Good
+reasons: DaemonSets, custom operators, GPU scheduling, network policy beyond what ACA
+offers, or an existing Helm and platform-engineering investment.
+
+### 1. Stand up AKS alongside, changing nothing
+
+```hcl
+# terraform.tfvars -- ACA stays exactly as it is
+apps_enabled = true
+apps = {
+  container_apps_enabled = true      # unchanged, still serving traffic
+  container_apps         = { api = { image = "crx.azurecr.io/api:1.4.0", target_port = 8080 } }
+}
+
+aks_enabled = true                    # new, serving nothing yet
+aks = {
+  sku_tier          = "Standard"
+  registry_enabled  = false           # reuse the registry ACA already pulls from
+  default_node_pool = { vm_size = "Standard_D4s_v5", min_count = 2, max_count = 6 }
+}
+```
+
+Both stacks share the foundation, so they are in one VNet, one Key Vault, one Log
+Analytics workspace from the start. That is what makes the cutover boring.
+
+Point AKS at the existing registry rather than making a second one:
+
+```hcl
+aks = {
+  registry_enabled      = false
+  existing_registry_ids = ["<registry resource id from your ACA setup>"]
+}
+```
+
+### 2. Translate the app configuration
+
+The mapping is mostly mechanical:
+
+| Container Apps | Kubernetes |
+|---|---|
+| `container_apps.<app>.image` | container image in a Deployment |
+| `target_port` | `containerPort` and Service port |
+| `min_replicas` / `max_replicas` | HPA min/max (or KEDA `ScaledObject`) |
+| `env` | `env:` |
+| `secret_env` + `secrets` | Secret + `secretKeyRef`, or the Key Vault CSI driver |
+| `ingress.external_enabled` | Ingress or LoadBalancer Service |
+| `http_scale_rule.concurrent_requests` | KEDA HTTP scaler |
+| managed identity on the app | workload identity federated to a service account |
+| `liveness_probe_path` | `livenessProbe.httpGet.path` |
+
+Two that are not mechanical:
+
+- **Scale to zero.** ACA does it natively; on AKS you need KEDA. Set
+  `aks = { keda_enabled = true }`. Expect different cold-start behaviour.
+- **Identity.** An ACA app's identity is per-app. On AKS you federate a managed
+  identity to a Kubernetes service account, so the same Azure grants need re-pointing:
+
+```hcl
+aks = {
+  workload_identities = {
+    api = {
+      namespace       = "payments"
+      service_account = "api"
+      role_assignments = {
+        vault = { scope = "<key-vault-id>", role_definition_name = "Key Vault Secrets User" }
+      }
+    }
+  }
+}
+```
+
+Then annotate the service account with the client ID from the
+`workload_identity_client_ids` output. The subject must match
+`system:serviceaccount:payments:api` exactly -- a typo fails with an opaque
+token-exchange error, not a helpful one.
+
+### 3. Verify AKS privately before any traffic moves
+
+Reach it inside the cluster, with ACA still serving everyone:
+
+```bash
+az aks get-credentials --resource-group <rg> --name <cluster>
+kubectl run curl --rm -it --image=curlimages/curl --   curl -s http://api.payments.svc.cluster.local:8080/healthz
+```
+
+Confirm the pod gets an Azure token (this is the step that usually fails first):
+
+```bash
+kubectl exec deploy/api -n payments --   env | grep AZURE_   # AZURE_CLIENT_ID and AZURE_FEDERATED_TOKEN_FILE must be present
+```
+
+### 4. Shift traffic gradually
+
+Put Application Gateway in front of both and weight it, or move DNS in stages. With
+the app-platform stack you can name both as backends:
+
+```hcl
+apps = {
+  application_gateway_enabled = true
+  application_gateway_sites = {
+    api = {
+      priority      = 100
+      backend_fqdns = ["<aks ingress fqdn>"]
+      probe_path    = "/healthz"
+    }
+  }
+}
+```
+
+Watch for the whole soak, not just the first ten minutes: error rate, p99 latency, pod
+restarts, and cost. Cold-start behaviour and memory limits are where ACA-to-AKS moves
+usually go wrong, and neither shows up immediately.
+
+### 5. Decommission ACA only once you are sure
+
+Give it at least one full business cycle -- a week including a month-end if your
+traffic has one.
+
+```hcl
+apps = {
+  container_apps_enabled = false      # plan will show the environment being destroyed
+}
+```
+
+Read that plan properly. Deleting a Container Apps environment is not reversible, and
+until you run it the rollback is a one-line revert.
+
+### Rollback at any point before step 5
+
+Point the gateway or DNS back at ACA. It is still running, still current, still
+identical to what it was. That is the entire reason for the overlap.
+
+
+## 16. Hand the repo to somebody else
 
 What they need, in order:
 

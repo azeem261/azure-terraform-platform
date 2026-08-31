@@ -34,6 +34,11 @@ output "egress_ips" {
   value       = module.foundation.nat_gateway_egress_ips
 }
 
+output "grafana_endpoint" {
+  description = "Managed Grafana URL, or null when disabled."
+  value       = module.foundation.grafana_endpoint
+}
+
 output "bastion_dns_name" {
   description = "Bastion FQDN, or null when Bastion is disabled."
   value       = module.foundation.bastion_dns_name

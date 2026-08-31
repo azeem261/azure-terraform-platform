@@ -7,6 +7,7 @@ directories.
 - **Errors** and what they mean: [troubleshooting.md](troubleshooting.md)
 - **Private endpoint** subresources and DNS zones: [private-endpoints.md](private-endpoints.md)
 - **Conventions** and Azure traps: [../CLAUDE.md](../CLAUDE.md)
+- **Taking over somebody else's estate**: [INHERITING.md](INHERITING.md)
 
 ---
 
@@ -25,6 +26,7 @@ directories.
 | Log Analytics + App Insights | [`log-analytics`](../modules/log-analytics) | foundation (always) |
 | Storage account | [`storage-account`](../modules/storage-account) | `storage_enabled` |
 | Managed identity + federation | [`user-assigned-identity`](../modules/user-assigned-identity) | `aks.workload_identities` |
+| Managed Grafana | [`managed-grafana`](../modules/managed-grafana) | `grafana_enabled` |
 | Role assignments (bulk) | [`role-assignment`](../modules/role-assignment) | used inside stacks |
 | Naming and tagging | [`naming`](../modules/naming) | foundation (always) |
 | Linux VM | [`linux-vm`](../modules/linux-vm) | `vms.linux_vms` |
@@ -68,7 +70,10 @@ switch on.
 | Create a pipeline identity | `bootstrap/scripts/new-pipeline-identity.ps1` / `.sh` |
 | Plan or apply an environment | `scripts/tf.ps1 -Env dev -Action plan` / `scripts/tf.sh dev plan` |
 | Check everything still validates | `/az-verify` |
-| Understand an estate I inherited | `python scripts/discover-azure.py` |
+| Understand an estate I inherited | `/az-inherit`, [INHERITING.md](INHERITING.md) |
+| Audit what exists in a subscription | `python scripts/discover-azure.py` |
+| Add an environment (qa, staging, uat) | `scripts/new-environment.ps1 -Name qa -AddressSpace 10.40.0.0/16` |
+| Move a workload from ACA to AKS | [COOKBOOK 15](COOKBOOK.md#15-move-a-workload-from-container-apps-to-aks) |
 | Bring existing resources into Terraform | `python scripts/import-existing.py`, `/az-import` |
 | Look up an azurerm argument | `python scripts/azurerm-schema.py attrs <resource>` |
 | Find out if something is a block or attribute | `python scripts/azurerm-schema.py type <resource> <arg>` |

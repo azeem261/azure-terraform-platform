@@ -6,17 +6,17 @@
     Removes the three things that go wrong when running Terraform by hand:
 
       1. Applying to the wrong environment. This script always requires -Env, prints
-         the subscription it resolved, and asks for confirmation before touching
-         anything other than dev.
+         the subscription it resolved, refuses to run when your az login does not
+         match the environment's tfvars, and asks for confirmation outside dev.
       2. Forgetting -backend-config, which silently creates local state.
       3. Forgetting -var-file, which then applies with defaults.
 
-    It also refuses to run destroy against prod without an explicit override, and
-    checks that your az login subscription matches the one in the environment's
-    tfvars before doing anything.
+    It also refuses to destroy a protected tier (prod, preprod, uat) without an
+    explicit override.
 
 .PARAMETER Env
-    Environment directory under envs/: dev, test, or prod.
+    Environment directory under envs/. Discovered at runtime, so any environment
+    created with scripts/new-environment.ps1 works without editing this script.
 
 .PARAMETER Action
     init, plan, apply, destroy, output, fmt, validate, show, refresh, unlock, or console.
@@ -48,8 +48,16 @@
 #>
 [CmdletBinding()]
 param(
+    # Not a ValidateSet: environments are discovered from envs/ so adding one with
+    # scripts/new-environment.ps1 needs no edit here.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('dev', 'test', 'prod')]
+    [ArgumentCompleter({
+            param($cmd, $param, $wordToComplete)
+            $envRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'envs'
+            Get-ChildItem -Path $envRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "$wordToComplete*" } |
+            ForEach-Object { $_.Name }
+        })]
     [string]$Env,
 
     [Parameter(Mandatory = $true)]
@@ -79,7 +87,11 @@ function Write-Err { param([string]$M) Write-Host "    $M" -ForegroundColor Red 
 
 # --- preflight ---------------------------------------------------------------
 
-if (-not (Test-Path $envDir)) { throw "Environment directory not found: $envDir" }
+if (-not (Test-Path $envDir)) {
+    $available = (Get-ChildItem -Path (Join-Path $repoRoot 'envs') -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.Name }) -join ', '
+    throw "No such environment '$Env'. Available: $available`n`nCreate one with: ./scripts/new-environment.ps1 -Name $Env -AddressSpace <cidr>"
+}
 if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) { throw 'terraform not found on PATH.' }
 
 if (-not (Test-Path $backendFile)) {
@@ -136,14 +148,18 @@ if (Get-Command az -ErrorAction SilentlyContinue) {
 
 # --- guard rails -------------------------------------------------------------
 
-if ($Action -eq 'destroy' -and $Env -eq 'prod' -and -not $IReallyMeanIt) {
-    throw @'
-Refusing to destroy prod.
+# Treat every production-grade tier as protected, not just one named "prod".
+$protectedEnvs = @('prod', 'production', 'preprod', 'uat')
 
-If this is genuinely what you want, re-run with -IReallyMeanIt. Note that prod also
-has a CanNotDelete lock on its resource group and purge protection on its Key Vault,
-so the destroy will still fail until you remove those deliberately. That is by design.
-'@
+if ($Action -eq 'destroy' -and $protectedEnvs -contains $Env -and -not $IReallyMeanIt) {
+    throw @"
+Refusing to destroy $Env.
+
+If this is genuinely what you want, re-run with -IReallyMeanIt. Note that protected
+environments also have a CanNotDelete lock on the resource group and purge protection
+on the Key Vault, so the destroy will still fail until you remove those deliberately.
+That is by design.
+"@
 }
 
 # --- build the command -------------------------------------------------------

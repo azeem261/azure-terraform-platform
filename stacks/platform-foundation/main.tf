@@ -235,3 +235,27 @@ module "bastion" {
   subnet_id = module.virtual_network.subnet_ids["bastion"]
   sku       = var.bastion_sku
 }
+
+module "grafana" {
+  source = "../../modules/managed-grafana"
+  count  = var.grafana_enabled ? 1 : 0
+
+  name                = "graf-${module.naming.suffix}"
+  resource_group_name = module.resource_group.name
+  location            = module.naming.location
+  tags                = module.naming.tags
+
+  sku                     = var.grafana_sku
+  grafana_major_version   = var.grafana_major_version
+  zone_redundancy_enabled = var.grafana_zone_redundancy_enabled
+
+  # Without a Monitoring Reader grant Grafana renders empty panels and gives no clue
+  # why, so the stack's own resource group is always included.
+  monitor_reader_scopes = concat(
+    [module.resource_group.id],
+    var.grafana_monitor_reader_scopes,
+  )
+
+  grafana_admin_principal_ids  = var.grafana_admin_principal_ids
+  grafana_viewer_principal_ids = var.grafana_viewer_principal_ids
+}

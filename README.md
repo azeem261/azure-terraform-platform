@@ -6,7 +6,7 @@ subscription, and turn on the pieces you need.
 Everything here validates against **azurerm 4.81** on **Terraform 1.15**.
 
 ```
-modules/     30 single-purpose modules, one Azure service each
+modules/     31 single-purpose modules, one Azure service each
 stacks/      6 compositions that solve a whole problem
 envs/        dev / test / prod roots, one state file each
 pipelines/   Azure DevOps: validate -> plan -> gated apply, plus drift detection
@@ -102,14 +102,14 @@ Then `./scripts/tf.ps1 -Env dev -Action plan`.
 | `data-platform` | PostgreSQL Flexible, Cosmos DB, Event Hubs, private endpoints |
 | `vm-workload` | Linux VMs, Windows VMs, scale sets with autoscale |
 
-**Modules** — 30 of them:
+**Modules** — 31 of them:
 
 `naming` · `resource-group` · `virtual-network` · `key-vault` · `log-analytics` ·
 `storage-account` · `private-endpoint` · `private-dns-zone` · `role-assignment` ·
 `user-assigned-identity` · `linux-vm` · `windows-vm` · `vm-scale-set` · `bastion` ·
 `aks` · `container-registry` · `app-service` · `container-apps` ·
 `application-gateway` · `ai-foundry` · `ai-services` · `ai-search` ·
-`postgresql-flexible` · `cosmosdb` · `eventhub` · `service-bus` · `redis` ·
+`postgresql-flexible` · `cosmosdb` · `eventhub` · `managed-grafana` · `service-bus` · `redis` ·
 `function-app` · `route-table` · `nat-gateway`
 
 Each has a generated `README.md` listing every input, default and output, so a module
@@ -227,4 +227,6 @@ prod, each gated, each applying its own reviewed plan artifact.
   privatelink DNS zones for 35+ services, and how to tell when DNS is silently wrong
 - [docs/troubleshooting.md](docs/troubleshooting.md) — the errors you will hit and what
   they actually mean
+- [docs/INHERITING.md](docs/INHERITING.md) — taking over an estate someone else built,
+  and what to extract from them before they leave
 - [CLAUDE.md](CLAUDE.md) — conventions, module contract, Azure gotchas

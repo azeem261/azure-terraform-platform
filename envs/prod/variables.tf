@@ -132,6 +132,36 @@ variable "private_dns_zones" {
   default     = []
 }
 
+variable "grafana_enabled" {
+  description = "Deploy Azure Managed Grafana for dashboards over the estate's metrics."
+  type        = bool
+  default     = false
+}
+
+variable "grafana_sku" {
+  description = "Managed Grafana SKU: Standard, or Essential for a cheaper sandbox with no SLA."
+  type        = string
+  default     = "Standard"
+}
+
+variable "grafana_admin_principal_ids" {
+  description = "Principals granted Grafana Admin. Azure Contributor does not grant dashboard access; this does."
+  type        = list(string)
+  default     = []
+}
+
+variable "grafana_viewer_principal_ids" {
+  description = "Principals granted Grafana Viewer, the right role for most of the team."
+  type        = list(string)
+  default     = []
+}
+
+variable "grafana_monitor_reader_scopes" {
+  description = "Extra scopes the Grafana identity can read metrics from, beyond this environment's own resource group."
+  type        = list(string)
+  default     = []
+}
+
 variable "route_tables" {
   description = "Route tables to create and attach, keyed by logical name. subnet_keys names the subnets that get the table. See stacks/platform-foundation for the egress-control pattern."
   type = map(object({

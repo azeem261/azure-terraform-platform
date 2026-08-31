@@ -9,13 +9,27 @@ variable "workload" {
 }
 
 variable "environment" {
-  description = "Environment short code: dev, test, stg, prod, or sbx."
+  description = "Environment short code, e.g. dev, qa, uat, prod. Must appear in allowed_environments."
   type        = string
 
   validation {
-    condition     = contains(["dev", "test", "stg", "prod", "sbx"], var.environment)
-    error_message = "environment must be one of: dev, test, stg, prod, sbx."
+    condition     = can(regex("^[a-z0-9]{2,8}$", var.environment))
+    error_message = "environment must be 2-8 lowercase alphanumeric characters."
   }
+}
+
+variable "allowed_environments" {
+  description = <<-DESC
+    Environment codes this estate uses. The default covers the conventions most Azure
+    estates land on, including qa, uat, staging and preprod.
+
+    Override it to match whatever the project actually calls its environments -- the
+    point of the check is to stop a typo ("prd", "prpd") creating a whole parallel
+    set of resources, not to impose a naming scheme. Set it to [] to disable the check
+    entirely.
+  DESC
+  type        = list(string)
+  default     = ["dev", "qa", "test", "stg", "staging", "uat", "preprod", "prod", "sbx", "dr"]
 }
 
 variable "location" {
