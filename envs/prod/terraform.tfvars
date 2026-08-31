@@ -6,6 +6,9 @@
 
 subscription_id = "00000000-0000-0000-0000-000000000000" # REPLACE
 
+# Set this to your actual repo name; it becomes a tag on every resource.
+repository = "azureTerraform"
+
 workload    = "payments"
 environment = "prod"
 location    = "westeurope"

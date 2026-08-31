@@ -46,6 +46,7 @@ module "example" {
 | `instance` | `string` | `001` | Instance number to disambiguate duplicate stacks in one region, e.g. "001". Set to "" to omit. |
 | `owner` | `string` | `null` | Team or individual accountable for the resources, emitted as a tag. Omitted when null. |
 | `region_short_override` | `string` | `null` | Override the derived region short code. Set this when using a region absent from the built-in lookup table. |
+| `repository` | `string` | `azureTerraform` | Name of the git repository managing these resources, emitted as a tag. Change this if you rename the repo, so the tag keeps pointing at where the code actually lives. |
 
 ## Outputs
 

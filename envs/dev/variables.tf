@@ -54,6 +54,12 @@ variable "extra_tags" {
   default     = {}
 }
 
+variable "repository" {
+  description = "Name of the git repository managing this environment, emitted as a tag. Set this if you rename the repo."
+  type        = string
+  default     = "azureTerraform"
+}
+
 # ---------------------------------------------------------------------------
 # Foundation
 # ---------------------------------------------------------------------------

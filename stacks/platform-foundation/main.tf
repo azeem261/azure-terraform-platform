@@ -51,6 +51,7 @@ module "naming" {
   criticality         = var.criticality
   data_classification = var.data_classification
   extra_tags          = var.extra_tags
+  repository          = var.repository
 }
 
 module "resource_group" {

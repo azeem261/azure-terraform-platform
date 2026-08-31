@@ -150,7 +150,7 @@ locals {
     criticality        = var.criticality
     dataClassification = var.data_classification
     managedBy          = "terraform"
-    repository         = "azureTerraform"
+    repository         = var.repository
   }
 
   optional_tags = {

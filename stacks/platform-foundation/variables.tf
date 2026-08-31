@@ -270,3 +270,9 @@ variable "subnet_plan" {
     }
   }
 }
+
+variable "repository" {
+  description = "Name of the git repository managing this environment, emitted as a tag."
+  type        = string
+  default     = "azureTerraform"
+}

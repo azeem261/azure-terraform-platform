@@ -19,6 +19,7 @@ module "foundation" {
   cost_center = var.cost_center
   criticality = var.criticality
   extra_tags  = var.extra_tags
+  repository  = var.repository
 
   address_space = var.address_space
   # Fall back to the stack's built-in subnet layout when the env does not override it.

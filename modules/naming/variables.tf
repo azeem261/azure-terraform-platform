@@ -64,3 +64,9 @@ variable "data_classification" {
   type        = string
   default     = "internal"
 }
+
+variable "repository" {
+  description = "Name of the git repository managing these resources, emitted as a tag. Change this if you rename the repo, so the tag keeps pointing at where the code actually lives."
+  type        = string
+  default     = "azureTerraform"
+}

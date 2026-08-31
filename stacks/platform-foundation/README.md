@@ -67,6 +67,7 @@ module "platform_foundation" {
 | `log_retention_days` | `number` | `30` | Log Analytics retention in days. 30 keeps dev cheap; raise it for prod audit requirements. |
 | `owner` | `string` | `null` | Team or individual accountable for these resources. Emitted as a tag. |
 | `private_dns_zones` | `list(string)` | `[]` | Private DNS zone handles to create and link to the VNet, using the friendly keys from the private-dns-zone module (blob, key_vault, container_registry, postgresql, openai, ai_services, search, and so on). Only needed when you use private endpoints. |
+| `repository` | `string` | `azureTerraform` | Name of the git repository managing this environment, emitted as a tag. |
 | `resource_group_delete_lock_enabled` | `bool` | `false` | Place a CanNotDelete lock on the resource group. Recommended for prod; it blocks terraform destroy until removed. |
 | `storage_containers` | `map(object({ access_type = optional(s...` | `{}` | Blob containers to create in the workload storage account, keyed by name. |
 | `storage_enabled` | `bool` | `true` | Create a general-purpose storage account for the workload. |
