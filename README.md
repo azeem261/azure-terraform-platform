@@ -3,8 +3,11 @@
 A portable Terraform library for Azure. Bring it to a project, point it at a
 subscription, and turn on the pieces you need.
 
-**New here, or need something mid-task? → [CHEATSHEET.md](CHEATSHEET.md)** — the six
-commands, the errors you will hit, and where everything lives. One page.
+**Never used this before? → [LEARN.md](LEARN.md)** — eight hands-on lessons. The first
+six need no Azure account, no internet and no credentials, so you can do them now.
+
+**Need something mid-task? → [CHEATSHEET.md](CHEATSHEET.md)** — the six commands, the
+errors you will hit, and where everything lives. One page.
 
 Everything here validates against **azurerm 4.81** on **Terraform 1.15**.
 

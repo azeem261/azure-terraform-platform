@@ -2,6 +2,8 @@
 
 Everything you need without asking anyone. Keep this open on a second monitor.
 
+New to this? Work through [LEARN.md](LEARN.md) first — lessons 1–6 run offline.
+
 ---
 
 ## The six commands
